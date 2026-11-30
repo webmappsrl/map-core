@@ -1,6 +1,6 @@
 // @ts-nocheck — legacy spec vs WmSlopeChartHoverElements; keep until refactored
 import {ComponentFixture, TestBed} from '@angular/core/testing';
-import {Component, ComponentFactoryResolver, SimpleChange} from '@angular/core';
+import {Component, SimpleChange} from '@angular/core';
 import {WmMapComponent} from '../components/map/map.component';
 import {WmMapTrackDirective} from './track.directive';
 import {By} from '@angular/platform-browser';
@@ -9,7 +9,7 @@ import {WmMapControls} from 'src/components';
 import {AsyncPipe, CommonModule} from '@angular/common';
 import {coordsFromLonLat, getLineStyle} from 'src/utils';
 import FlowLine from 'ol-ext/style/FlowLine';
-import {IonCard, IonCardContent} from '@ionic/angular';
+import {IonCard, IonCardContent} from '@ionic/angular/lazy';
 import VectorLayer from 'ol/layer/Vector';
 import VectorSource from 'ol/source/Vector';
 import BaseEvent from 'ol/events/Event';
@@ -282,10 +282,7 @@ describe('WmMapTrackDirective', () => {
 
     wmMapTrackDirective['_initPopover']();
 
-    const componentFactoryResolver = TestBed.inject(ComponentFactoryResolver);
-    expect(createComponentSpy).toHaveBeenCalledOnceWith(
-      componentFactoryResolver.resolveComponentFactory(WmMapPopover),
-    );
+    expect(createComponentSpy).toHaveBeenCalledOnceWith(WmMapPopover);
 
     const wmMapPopoverElement = createComponentSpy.calls.first().returnValue.location.nativeElement;
     expect(insertBeforeSpy).toHaveBeenCalledOnceWith(wmMapPopoverElement, jasmine.anything());

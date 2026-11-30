@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import {BehaviorSubject, Subject} from 'rxjs';
 
-import {ToastController} from '@ionic/angular';
+import {ToastController} from '@ionic/angular/lazy';
 
 import GraphHopperResponse from 'graphhopper-js-api-client';
 import GraphHopperRouting from 'graphhopper-js-api-client/src/GraphHopperRouting';
@@ -175,12 +175,12 @@ export class wmMapCustomTrackDrawTrackDirective extends WmMapPopoverBaseDirectiv
     this._customTrackLayer.setVisible(this._enabled$.value);
     this._initPopover();
 
-    this.mapCmp.map.on('click', (evt: MapBrowserEvent<UIEvent>) => {
+    this.mapCmp.map.on('click', (evt: MapBrowserEvent<PointerEvent>) => {
       this.onClick(evt);
     });
   }
 
-  onClick(evt: MapBrowserEvent<UIEvent>): void {
+  onClick(evt: MapBrowserEvent<PointerEvent>): void {
     if (this._enabled$.value) {
       this._updatePopoverMessage(null);
       let featuresAvailableInClick = null;

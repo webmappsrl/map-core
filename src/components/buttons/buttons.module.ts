@@ -1,5 +1,5 @@
 import {CommonModule} from '@angular/common';
-import {IonicModule} from '@ionic/angular';
+import {IonicModule} from '@ionic/angular/lazy';
 import {NgModule} from '@angular/core';
 import {BtnCenterPosition} from './btn-center-position/btn-center-position.component';
 import {BtnOrientation} from './btn-orientation/btn-orientation.component';

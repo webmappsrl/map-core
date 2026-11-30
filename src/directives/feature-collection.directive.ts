@@ -29,7 +29,7 @@ import {getFeatureCollection} from '@map-core/utils';
 })
 export class WmMapFeatureCollectionDirective extends WmMapBaseDirective {
   private _enabled$: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
-  private _featureCollectionLayer: VectorLayer<VectorSource<Geometry>> | undefined;
+  private _featureCollectionLayer: VectorLayer<VectorSource<Feature<Geometry>>> | undefined;
   private _overlay$: BehaviorSubject<any | null> = new BehaviorSubject<any>({
     fillColor: FEATURE_COLLECTION_FILL_COLOR,
     strokeColor: FEATURE_COLLECTION_STROKE_COLOR,
@@ -114,7 +114,7 @@ export class WmMapFeatureCollectionDirective extends WmMapBaseDirective {
     });
   }
 
-  onClick(evt: MapBrowserEvent<UIEvent>): void {
+  onClick(evt: MapBrowserEvent<PointerEvent>): void {
     if (this._overlay$.value != null) {
       const feat = this.mapCmp.map.getFeaturesAtPixel(evt.pixel, {
         layerFilter: l => l === this._featureCollectionLayer,

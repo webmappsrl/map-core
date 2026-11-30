@@ -88,11 +88,11 @@ export class WmMapComponent implements OnChanges, AfterViewInit, OnDestroy {
   @Input() wmMapOnly: boolean = false;
   @Input() wmMapEnableMapControls: boolean = false;
   @Input() wmMapPadding: number[] | null;
-  @Output() clickEVT$: EventEmitter<MapBrowserEvent<UIEvent>> = new EventEmitter<
-    MapBrowserEvent<UIEvent>
+  @Output() clickEVT$: EventEmitter<MapBrowserEvent<PointerEvent>> = new EventEmitter<
+    MapBrowserEvent<PointerEvent>
   >();
   @Output() wmMapCloseTopRightBtnsEVT$: EventEmitter<string> = new EventEmitter();
-  @Output() wmMapEmptyClickEVT$ = new ReplaySubject<MapBrowserEvent<UIEvent>>(1);
+  @Output() wmMapEmptyClickEVT$ = new ReplaySubject<MapBrowserEvent<PointerEvent>>(1);
   @Output() wmMapOverlayEVT$: EventEmitter<string | null> = new EventEmitter(null);
   @Output() wmMapRotateEVT$: EventEmitter<number> = new EventEmitter();
   @Output() wmMapToggleDataEVT$: EventEmitter<{type: 'layers' | 'pois' | 'ugc'; toggle: boolean}> =
@@ -435,7 +435,7 @@ export class WmMapComponent implements OnChanges, AfterViewInit, OnDestroy {
         maxZoom: conf.defZoom,
       });
     }
-    this.map.on('click', (evt: MapBrowserEvent<UIEvent>) => {
+    this.map.on('click', (evt: MapBrowserEvent<PointerEvent>) => {
       const layersAtPixel: {olUID: string; zIndex: number}[] = [];
       try {
         this.map.forEachFeatureAtPixel(evt.pixel, (_, layer) => {

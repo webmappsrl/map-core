@@ -15,33 +15,42 @@ import {BehaviorSubject, Observable} from 'rxjs';
 import {distinctUntilChanged, filter, map, switchMap} from 'rxjs/operators';
 import {Store} from '@ngrx/store';
 import {resetTogglePartition, setTogglePartition} from '../../../store/map-core.actions';
-import {getIconBlobFromCache, isValidIconBlob, saveIconBlob, withCacheFallback} from '@map-core/utils';
+import {
+  getIconBlobFromCache,
+  isValidIconBlob,
+  saveIconBlob,
+  withCacheFallback,
+} from '@map-core/utils';
 
 @Component({
   standalone: false,
   selector: 'wm-map-button-control',
   template: `
-    <ng-container *ngIf="control.type==='title'">
-        <ion-label class="wm-map-button-control-title">{{translationCallback(control.label)}}</ion-label>
-    </ng-container>
-    <div  class="wm-map-button-control-button" *ngIf="control.type === 'button'" (click)="click(control.id)">
-      <img  class="wm-map-button-control-icon"  [src]="iconSrc$|async" *ngIf="control.icon_url as iconUrl;else sanitazeIcon" [ngClass]="[wmMapButtonControlSelected$.value?'selected':'']">
-      <ng-template #sanitazeIcon>
-        <div  class="wm-map-button-control-icon" [innerHtml]="sanitaze(control.icon)" [ngClass]="[wmMapButtonControlSelected$.value?'selected':'']"></div>
-      </ng-template>
+    @if (control.type==='title') {
+      <ion-label class="wm-map-button-control-title">{{translationCallback(control.label)}}</ion-label>
+    }
+    @if (control.type === 'button') {
+      <div  class="wm-map-button-control-button" (click)="click(control.id)">
+        @if (control.icon_url; as iconUrl) {
+          <img  class="wm-map-button-control-icon"  [src]="iconSrc$|async" [ngClass]="[wmMapButtonControlSelected$.value?'selected':'']">
+        } @else {
+          <div  class="wm-map-button-control-icon" [innerHtml]="sanitaze(control.icon)" [ngClass]="[wmMapButtonControlSelected$.value?'selected':'']"></div>
+        }
         <span class="wm-map-button-control-label">{{translationCallback(control.label)}}</span>
-    </div>
-<ng-container *ngIf="control.partitionProperties as partitionProperties">
-  <div  class="wm-map-sub-button-control-button" *ngFor="let distinctPropertyLabel of partitionProperties" (click)="subClick(distinctPropertyLabel)">
-  <ng-container *ngIf="distinctPropertyLabel.selected;else show">
-  <ion-icon name="eye-off-outline" class="wm-map-button-control-icon"  [style.color]="distinctPropertyLabel.strokeColor"></ion-icon>
-</ng-container>
-  <ng-template #show>
-    <ion-icon name="eye-outline" class="wm-map-button-control-icon" [style.color]="distinctPropertyLabel.strokeColor" ></ion-icon>
-  </ng-template>
-    <span class="wm-map-button-control-label" >{{translationCallback(distinctPropertyLabel.label)}}</span>
-  </div>
-</ng-container>
+      </div>
+    }
+    @if (control.partitionProperties; as partitionProperties) {
+      @for (distinctPropertyLabel of partitionProperties; track distinctPropertyLabel) {
+        <div  class="wm-map-sub-button-control-button" (click)="subClick(distinctPropertyLabel)">
+          @if (distinctPropertyLabel.selected) {
+            <ion-icon name="eye-off-outline" class="wm-map-button-control-icon"  [style.color]="distinctPropertyLabel.strokeColor"></ion-icon>
+          } @else {
+            <ion-icon name="eye-outline" class="wm-map-button-control-icon" [style.color]="distinctPropertyLabel.strokeColor" ></ion-icon>
+          }
+          <span class="wm-map-button-control-label" >{{translationCallback(distinctPropertyLabel.label)}}</span>
+        </div>
+      }
+    }
     `,
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,

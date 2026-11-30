@@ -78,11 +78,11 @@ export function activateInteractions(map: Map): void {
  * add feature to the source of layer.
  *
  * @export
- * @param {VectorLayer<VectorSource<Geometry>>} layer
+ * @param {VectorLayer<VectorSource<Feature<Geometry>>>} layer
  * @param {Feature<Geometry>} feature
  */
 export function addFeatureToLayer(
-  layer: VectorLayer<VectorSource<Geometry>>,
+  layer: VectorLayer<VectorSource<Feature<Geometry>>>,
   feature: Feature<Geometry>,
 ): void {
   if (layer != null && layer.getSource() != null) {
@@ -195,7 +195,7 @@ export function calculateNearestPoint(
   layer: VectorLayer<VectorSource>,
   alertPoiRadius = ALERT_POI_RADIUS,
 ): Feature<Geometry> | null {
-  const feature: VectorSource<Geometry> = layer?.getSource();
+  const feature: VectorSource<Feature<Geometry>> = layer?.getSource();
   if (feature && location) {
     const coord: Coordinate = [location.longitude, location.latitude];
     const nFeature = feature.getClosestFeatureToCoordinate(coord);
@@ -490,7 +490,6 @@ export function createIconFeatureFromHtml(html: string, position: Coordinate): F
     image: new Icon({
       anchor: [0.5, 0.5],
       img: img,
-      imgSize: [32, 32],
       opacity: 1,
       crossOrigin: 'anonymous',
     }),
@@ -509,7 +508,6 @@ export function createIconFeatureFromSrc(src: string, position: Coordinate): Fea
     image: new Icon({
       anchor: [0.5, 0.5],
       src: src,
-      imgSize: [32, 32],
       opacity: 1,
       crossOrigin: 'anonymous',
     }),
@@ -554,7 +552,6 @@ export function createIconFromHtmlAndGeometry(html: string, position: Coordinate
     image: new Icon({
       anchor: [0.5, 0.5],
       img: img,
-      imgSize: [32, 32],
       opacity: 1,
     }),
     zIndex: 999999999,
@@ -673,7 +670,7 @@ export function flatten(arr) {
  * Retrieves an array of clustered features at a given MapBrowserEvent location.
  *
  * @param layer - The VectorLayer<Cluster> to search for clusters.
- * @param evt - The MapBrowserEvent<UIEvent> representing the event location.
+ * @param evt - The MapBrowserEvent<PointerEvent> representing the event location.
  * @param map - The Map instance to retrieve the view and resolution.
  *
  * @returns An array of clustered Feature<Geometry> objects.
@@ -686,7 +683,7 @@ export function flatten(arr) {
  */
 export function getCluster(
   layer: VectorLayer<Cluster>,
-  evt: MapBrowserEvent<UIEvent>,
+  evt: MapBrowserEvent<PointerEvent>,
   map: Map,
 ): Feature<Geometry>[] {
   const precision = map.getView().getResolution() * DEF_MAP_CLUSTER_CLICK_TOLERANCE;
@@ -948,7 +945,7 @@ export function intersectionBetweenArrays(a: any[], b: any[]): any[] {
  * Determines if a cluster is present at the given MapBrowserEvent location.
  *
  * @param layer - The VectorLayer<Cluster> to search for clusters.
- * @param evt - The MapBrowserEvent<UIEvent> representing the event location.
+ * @param evt - The MapBrowserEvent<PointerEvent> representing the event location.
  * @param map - The Map instance to retrieve the view and resolution.
  *
  * @returns true if a cluster is present, false otherwise.
@@ -961,7 +958,7 @@ export function intersectionBetweenArrays(a: any[], b: any[]): any[] {
  */
 export function isCluster(
   layer: VectorLayer<Cluster>,
-  evt: MapBrowserEvent<UIEvent>,
+  evt: MapBrowserEvent<PointerEvent>,
   map: Map,
 ): boolean {
   const precision = map.getView().getResolution() * DEF_MAP_CLUSTER_CLICK_TOLERANCE;
@@ -1044,7 +1041,7 @@ export function lowTileLoadFn(tile: any, url: string) {
  */
 export function nearestFeatureOfCluster(
   layer: VectorLayer<any>,
-  evt: MapBrowserEvent<UIEvent>,
+  evt: MapBrowserEvent<PointerEvent>,
   map: Map,
 ): Feature<Geometry> {
   const precision = map.getView().getResolution() * DEF_MAP_CLUSTER_CLICK_TOLERANCE;
@@ -1113,7 +1110,7 @@ export function nearestFeatureOfCooridinate(
  */
 export function nearestFeatureOfLayer(
   layer: VectorLayer<any>,
-  evt: MapBrowserEvent<UIEvent>,
+  evt: MapBrowserEvent<PointerEvent>,
   map: Map,
 ): Feature<Geometry> {
   const precision = map.getView().getResolution() * DEF_MAP_CLUSTER_CLICK_TOLERANCE;

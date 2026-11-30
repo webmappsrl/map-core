@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BtnTiles } from './btn-tiles';
 import TileLayer from 'ol/layer/Tile';
 import { XYZ } from 'ol/source';
-import { IonIcon } from '@ionic/angular';
+import { IonIcon } from '@ionic/angular/lazy';
 
 describe('BtnTiles', () => {
   let component: BtnTiles;

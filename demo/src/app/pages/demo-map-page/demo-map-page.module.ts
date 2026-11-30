@@ -5,7 +5,7 @@ import {MapPageRoutingModule} from './demo-map-page-routing.module';
 import {MapPageComponent} from './demo-map-page.component';
 import {WmMapModule} from 'src/map-core.module';
 import {FormsModule} from '@angular/forms';
-import {IonicModule} from '@ionic/angular';
+import {IonicModule} from '@ionic/angular/lazy';
 import {HttpClientModule} from '@angular/common/http';
 
 @NgModule({

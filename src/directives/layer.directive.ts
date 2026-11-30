@@ -266,7 +266,7 @@ export class WmMapLayerDirective extends WmMapBaseDirective implements OnChanges
     this._updateMap();
   }
 
-  onClick(evt: MapBrowserEvent<UIEvent>): void {
+  onClick(evt: MapBrowserEvent<PointerEvent>): void {
     const zoom = this.mapCmp.map.getView().getZoom();
     const features = this.mapCmp.map.getFeaturesAtPixel(evt.pixel, {
       hitTolerance: 100,
@@ -431,8 +431,7 @@ export class WmMapLayerDirective extends WmMapBaseDirective implements OnChanges
     const features = [];
     if (this._vectorTileLayer) {
       const extent = this.mapCmp.map.getView().calculateExtent(this.mapCmp.map.getSize());
-      const source = this._vectorTileLayer.getSource();
-      source.getFeaturesInExtent(extent).forEach(feature => {
+      this._vectorTileLayer.getFeaturesInExtent(extent).forEach(feature => {
         if (feature.getGeometry().getType() === 'LineString') {
           features.push(feature);
         }

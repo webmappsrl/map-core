@@ -2,7 +2,6 @@
 {
   "compileOnSave": false,
   "compilerOptions": {
-    "baseUrl": "./",
     "outDir": "./dist/out-tsc",
     "forceConsistentCasingInFileNames": true,
     "strict": false,
@@ -12,13 +11,13 @@
     "noFallthroughCasesInSwitch": true,
     "sourceMap": true,
     "paths": {
-      "@map-core/*": ["src/*"],
-      "@wm-types/*": ["../wm-types/src/*"]
+      "src/*": ["./src/*"],
+      "@map-core/*": ["./src/*"],
+      "@wm-types/*": ["./../wm-types/src/*"]
     },
     "declaration": false,
-    "downlevelIteration": true,
     "experimentalDecorators": true,
-    "moduleResolution": "node",
+    "moduleResolution": "bundler",
     "importHelpers": true,
     "target": "es2015",
     "module": "es2020",

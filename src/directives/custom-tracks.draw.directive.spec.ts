@@ -1,5 +1,5 @@
 import {Component} from '@angular/core';
-import {ToastController} from '@ionic/angular';
+import {ToastController} from '@ionic/angular/lazy';
 import Feature from 'ol/Feature';
 import GeoJSON from 'ol/format/GeoJSON';
 import SimpleGeometry from 'ol/geom/SimpleGeometry';

@@ -157,9 +157,11 @@ export class WmMapCustomTracksDirective extends WmMapBaseDirective {
     if (stringedLocalSavedTracks != null) {
       const localSavedTracks: Feature<Geometry>[] = JSON.parse(stringedLocalSavedTracks).map(
         (f, idx) => {
-          const feature = new GeoJSON({
-            featureProjection: 'EPSG:3857',
-          }).readFeature(f.geometry);
+          const feature = new Feature(
+            new GeoJSON({
+              featureProjection: 'EPSG:3857',
+            }).readGeometry(f.geometry),
+          );
           feature.setProperties(f.properties);
           feature.setId(`${f.properties.id}-${idx}`);
 
