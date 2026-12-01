@@ -1,7 +1,7 @@
 import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {By} from '@angular/platform-browser';
 import {BtnOrientation} from './btn-orientation.component';
-import {IonFabButton} from '@ionic/angular';
+import {IonFabButton} from '@ionic/angular/lazy';
 
 describe('BtnOrientation', () => {
   let component: BtnOrientation;

@@ -114,7 +114,7 @@ export class WmUgcPoisDirective extends WmMapBaseDirective implements OnChanges 
       });
   }
 
-  onClick(evt: MapBrowserEvent<UIEvent>): void {
+  onClick(evt: MapBrowserEvent<PointerEvent>): void {
     this._ugcPoisClusterLayer.getFeatures(evt.pixel).then(features => {
       if (features.length > 0) {
         this.mapCmp.map.addInteraction(this._selectCluster);

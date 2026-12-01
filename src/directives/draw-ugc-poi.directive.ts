@@ -90,7 +90,7 @@ export class WmMapDrawUgcPoiDirective extends WmMapPopoverBaseDirective {
     this._initPopover();
   }
 
-  private _onClick = (evt: MapBrowserEvent<UIEvent>): void => {
+  private _onClick = (evt: MapBrowserEvent<PointerEvent>): void => {
     const coordinates = toLonLat(evt.coordinate);
     let newPoi: WmFeature<Point>;
     if (!this._ugcPoidrawn) {

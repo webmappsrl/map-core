@@ -1,47 +1,47 @@
-<ng-container *ngIf="showButton$|async">
-  <div class="layer-button" (click)="toggleControls()">
-    <ion-icon name="layers-outline"></ion-icon>
-  </div>
-  <ion-content class="layer-content" *ngIf="toggle$|async">
-    <ng-container *ngIf="conf !=null">
-      <ion-list lines="none">
-        <ng-container *ngIf="conf.tiles|controlIsBtn as tiles">
-          <ng-container *ngIf="tiles.length > 2">
-            <ion-item *ngFor="let tile of tiles;let idx = index">
-              <wm-map-button-control
-                [wmMapButtonControl]="tile"
-                [wmMapTranslationCallback]="translationCallback"
-                [wmMapButtonControlSelect]="currentTileLayerIdx$.value === tile.id"
-                (wmMapButtonContolClicked)="selectTileLayer($event)"
-              ></wm-map-button-control>
-            </ion-item>
-            <ion-item-divider *ngIf="conf.data != null && conf.data.length > 0"></ion-item-divider>
-          </ng-container>
-        </ng-container>
-        <ng-container *ngIf="conf.data|controlIsBtn as datas">
-          <ion-item *ngFor="let data of datas;let idx = index">
-            <wm-map-button-control
-              [wmMapButtonControl]="data"
-              [wmMapTranslationCallback]="translationCallback"
-              (wmMapButtonContolClicked)="selectDirective($event,data)"
-              [wmMapButtonControlSelect]="currentDataIdx[idx]"
-            ></wm-map-button-control>
-          </ion-item>
-          <ion-item-divider
-            *ngIf="conf.overlays != null && conf.overlays.length > 0"
-          ></ion-item-divider>
-        </ng-container>
-        <ng-container *ngIf="conf.overlays|controlIsBtn as overlays">
-          <ion-item *ngFor="let overlay of overlays;let idx = index">
-            <wm-map-button-control
-              [wmMapButtonControl]="overlay"
-              [wmMapTranslationCallback]="translationCallback"
-              (wmMapButtonContolClicked)="selectOverlay($event,overlay)"
-              [wmMapButtonControlSelect]="currentOverlayIdx$.value === overlay.id"
-            ></wm-map-button-control>
-          </ion-item>
-        </ng-container>
-      </ion-list>
-    </ng-container>
-  </ion-content>
-</ng-container>
+@if (showButton$|async) {
+<div class="layer-button" (click)="toggleControls()">
+  <ion-icon name="layers-outline"></ion-icon>
+</div>
+@if (toggle$|async) {
+<ion-content class="layer-content">
+  @if (conf !=null) {
+  <ion-list lines="none">
+    @if (conf.tiles|controlIsBtn; as tiles) { @if (tiles.length > 2) { @for (tile of tiles; track
+    tile; let idx = $index) {
+    <ion-item>
+      <wm-map-button-control
+        [wmMapButtonControl]="tile"
+        [wmMapTranslationCallback]="translationCallback"
+        [wmMapButtonControlSelect]="currentTileLayerIdx$.value === tile.id"
+        (wmMapButtonContolClicked)="selectTileLayer($event)"
+      ></wm-map-button-control>
+    </ion-item>
+    } @if (conf.data != null && conf.data.length > 0) {
+    <ion-item-divider></ion-item-divider>
+    } } } @if (conf.data|controlIsBtn; as datas) { @for (data of datas; track data; let idx =
+    $index) {
+    <ion-item>
+      <wm-map-button-control
+        [wmMapButtonControl]="data"
+        [wmMapTranslationCallback]="translationCallback"
+        (wmMapButtonContolClicked)="selectDirective($event,data)"
+        [wmMapButtonControlSelect]="currentDataIdx[idx]"
+      ></wm-map-button-control>
+    </ion-item>
+    } @if (conf.overlays != null && conf.overlays.length > 0) {
+    <ion-item-divider></ion-item-divider>
+    } } @if (conf.overlays|controlIsBtn; as overlays) { @for (overlay of overlays; track overlay;
+    let idx = $index) {
+    <ion-item>
+      <wm-map-button-control
+        [wmMapButtonControl]="overlay"
+        [wmMapTranslationCallback]="translationCallback"
+        (wmMapButtonContolClicked)="selectOverlay($event,overlay)"
+        [wmMapButtonControlSelect]="currentOverlayIdx$.value === overlay.id"
+      ></wm-map-button-control>
+    </ion-item>
+    } }
+  </ion-list>
+  }
+</ion-content>
+} }

@@ -29,7 +29,7 @@ import {
   selector: '[wmMapHitMapCollection]',
 })
 export class WmMapHitMapDirective extends WmMapBaseDirective {
-  private _hitMapLayer: VectorLayer<VectorSource<Geometry>> | undefined;
+  private _hitMapLayer: VectorLayer<VectorSource<Feature<Geometry>>> | undefined;
   private _tileLayer: TileLayer<XYZ> | undefined;
   private _selectedFeature: Feature | null = null;
 
@@ -96,7 +96,7 @@ export class WmMapHitMapDirective extends WmMapBaseDirective {
     });
   }
 
-  onClick(evt: MapBrowserEvent<UIEvent>): void {
+  onClick(evt: MapBrowserEvent<PointerEvent>): void {
     const feats = this.mapCmp.map
       .getFeaturesAtPixel(evt.pixel, {hitTolerance: 30})
       .filter(f => f.getProperties().carg_code != null);

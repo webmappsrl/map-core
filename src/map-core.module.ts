@@ -1,7 +1,7 @@
 import {CommonModule} from '@angular/common';
 import {NgModule} from '@angular/core';
 import {WmMapPopover} from './components/popover/popover.map';
-import {IonicModule} from '@ionic/angular';
+import {IonicModule} from '@ionic/angular/lazy';
 
 import {WmMapComponent} from './components/map/map.component';
 import {WmMapSaveCustomTrackControls} from './components/save-custom-track/save-custom-track.map';

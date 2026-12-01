@@ -74,7 +74,7 @@ export class WmMapUcgTracksDirective extends WmMapBaseDirective {
       });
   }
 
-  onClick(evt: MapBrowserEvent<UIEvent>): void {
+  onClick(evt: MapBrowserEvent<PointerEvent>): void {
     this._ugcTrackLayer.getFeatures(evt.pixel).then(features => {
       if (features.length > 0) {
         const clickedFeature = features[0];

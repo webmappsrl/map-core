@@ -5,7 +5,7 @@ import {DemoRoutingModule} from './demo-routing.module';
 import {DemoComponent} from './demo.component';
 import {WmMapModule} from 'src/map-core.module';
 import {LeftBarModule} from './left-bar/left-bar.module';
-import {IonicModule} from '@ionic/angular';
+import {IonicModule} from '@ionic/angular/lazy';
 
 @NgModule({
   declarations: [DemoComponent],

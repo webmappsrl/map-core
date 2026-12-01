@@ -1,5 +1,4 @@
 import {
-  ComponentFactoryResolver,
   Directive,
   ElementRef,
   Host,
@@ -68,7 +67,6 @@ export class WmMapTrackDirective extends WmMapBaseDirective implements OnChanges
   constructor(
     private element: ElementRef,
     private viewContainerRef: ViewContainerRef,
-    private componentFactoryResolver: ComponentFactoryResolver,
     @Host() mapCmp: WmMapComponent,
   ) {
     super(mapCmp);
@@ -447,11 +445,10 @@ export class WmMapTrackDirective extends WmMapBaseDirective implements OnChanges
   /**
    * @description
    * Creates a popover component and inserts it into the HTML DOM tree as the first child of wm-map.
-   * The popover is created using the `WmMapPopover` component and a component factory resolver.
+   * The popover is created from the `WmMapPopover` component class.
    */
   private _initPopover(): void {
-    const componentFactory = this.componentFactoryResolver.resolveComponentFactory(WmMapPopover);
-    this._popoverRef = this.viewContainerRef.createComponent(componentFactory);
+    this._popoverRef = this.viewContainerRef.createComponent(WmMapPopover);
     const host = this.element.nativeElement;
     host.insertBefore(this._popoverRef.location.nativeElement, host.firstChild);
   }

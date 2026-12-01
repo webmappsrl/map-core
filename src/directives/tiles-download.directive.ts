@@ -36,7 +36,7 @@ import {Text} from 'ol/style';
 export class WmMapTilesDownloadDirective extends WmMapBaseDirective implements OnChanges {
   private _vectorSource: VectorSource;
   private _vectorLayer: VectorLayer<VectorSource>;
-  private _boundingBoxesLayer: VectorLayer<VectorSource<Geometry>> | undefined;
+  private _boundingBoxesLayer: VectorLayer<VectorSource<Feature<Geometry>>> | undefined;
   private _overlay: Overlay;
 
   @Input() wmMapTilesDownloadShow: boolean = false;
@@ -87,7 +87,7 @@ export class WmMapTilesDownloadDirective extends WmMapBaseDirective implements O
     }
   }
 
-  onClick(evt: MapBrowserEvent<UIEvent>): void {
+  onClick(evt: MapBrowserEvent<PointerEvent>): void {
     const map = this.mapCmp.map;
     const features = map.getFeaturesAtPixel(evt.pixel, {
       layerFilter: layer => layer === this._boundingBoxesLayer,

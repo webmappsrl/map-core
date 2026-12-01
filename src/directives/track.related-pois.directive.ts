@@ -62,8 +62,8 @@ export class WmMapTrackRelatedPoisDirective
   private _relatedPois: WmFeature<Point>[] = [];
   private _selectedPoiLayer: VectorLayer<VectorSource>;
   private _selectedPoiMarker: PoiMarker;
-  private _wmMapPoisPois: BehaviorSubject<VectorSource<Geometry>> =
-    new BehaviorSubject<VectorSource<Geometry> | null>(null);
+  private _wmMapPoisPois: BehaviorSubject<VectorSource<Feature<Geometry>>> =
+    new BehaviorSubject<VectorSource<Feature<Geometry>> | null>(null);
 
   /**
    * @description
@@ -208,7 +208,7 @@ export class WmMapTrackRelatedPoisDirective
         take(1),
       )
       .subscribe(() => {
-        this.mapCmp.map.on('click', event => {
+        this.mapCmp.map.on('click', (event: MapBrowserEvent<PointerEvent>) => {
           this.onClick(event);
         });
       });
@@ -286,7 +286,7 @@ export class WmMapTrackRelatedPoisDirective
     this._onClickSub.unsubscribe();
   }
 
-  onClick(evt: MapBrowserEvent<UIEvent>) {
+  onClick(evt: MapBrowserEvent<PointerEvent>) {
     this._deselectCurrentPoi();
     const poiFeature = nearestFeatureOfLayer(this._poisLayer, evt, this.mapCmp.map);
     if (poiFeature) {
@@ -423,7 +423,6 @@ export class WmMapTrackRelatedPoisDirective
       image: new Icon({
         anchor,
         img,
-        imgSize: [size, size],
         opacity: transparent ? 0.5 : 1,
       }),
     });

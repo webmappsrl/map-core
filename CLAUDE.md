@@ -3,7 +3,7 @@
 ## Cos'è questo repo
 
 Libreria Angular per la mappa (`map-core`, v1.2.0), costruita con `ng-packagr` e basata su
-**OpenLayers 7**. È un **submodule Git** e non è pubblicata su npm (`private: true`): si distribuisce
+**OpenLayers 10**. È un **submodule Git** e non è pubblicata su npm (`private: true`): si distribuisce
 solo così. La montano due prodotti — `webmapp-app` (sotto `core/src/app/shared/map-core`) e
 `wm-webapp` (sotto `src/app/shared/map-core`) — accanto agli altri due submodule condivisi
 `wm-core` e `wm-types`.
@@ -51,6 +51,8 @@ prima dei test: con la versione di default di Node la suite non parte.
   `knowledge/` la conoscenza per argomento (perché funziona così), `howto/` le procedure. Le
   trappole non stanno in nessuna delle tre: stanno in `.claude/rules/`.
 - **Documentazione, commenti e messaggi di commit sono in italiano**, i termini tecnici in inglese.
+- **Gli import di Ionic per moduli e servizi vengono da `@ionic/angular/lazy`**: il perché sta nel
+  `CLAUDE.md` di wm-core (oc:9073).
 - **Un binding raggiunge tutte le direttive** che sullo stesso host element espongono quel nome di
   `@Input()`: non duplicarlo mai. L'ordine in cui si scrivono gli attributi segue una convenzione
   che si carica da sé quando si tocca un template con `<wm-map>` — `.claude/rules/template-wm-map.md`,

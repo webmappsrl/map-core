@@ -64,10 +64,16 @@ export async function createCanvasForHtml(html: string, size: number): Promise<H
   });
   const url = domUrl.createObjectURL(svg);
 
-  img.onload = () => {
-    domUrl.revokeObjectURL(url);
-  };
-  img.src = url;
+  // L'immagine si restituisce già caricata: un `Icon` di OpenLayers 10 costruito su un `<img>`
+  // ancora in caricamento resta in `LOADING` e non viene mai disegnato (oc:9073).
+  await new Promise<void>(resolve => {
+    img.onload = () => {
+      domUrl.revokeObjectURL(url);
+      resolve();
+    };
+    img.onerror = () => resolve();
+    img.src = url;
+  });
 
   return img;
 }

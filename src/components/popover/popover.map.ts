@@ -5,15 +5,15 @@ import {BehaviorSubject} from 'rxjs';
   standalone: false,
   selector: 'wm-map-popover',
   template: `
-  <ng-container *ngIf="message$|async as message">
+  @if (message$|async; as message) {
     <ion-card [ngClass]="cssClass">
       <ion-card-content>
-        <span class="message"[innerHTML]="message"></span> 
+        <span class="message"[innerHTML]="message"></span>
         <a (click)="message$.next(null)">X</a>
       </ion-card-content>
     </ion-card>
-  </ng-container>
-`,
+  }
+  `,
   styleUrls: ['popover.map.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,

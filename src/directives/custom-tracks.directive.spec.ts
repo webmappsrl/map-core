@@ -73,9 +73,11 @@ describe('wmMapCustomTracks', () => {
     expect(wmMapCustomTracksDirective['_customPoiLayer']).toBeInstanceOf(VectorLayer);
     expect(wmMapCustomTracksDirective['_customPoiLayer'].getSource()).toBeInstanceOf(VectorSource);
     const mockedSavedFeatures: Feature<Geometry>[] = mockSavedTracks.map((f, idx) => {
-      const feature = new GeoJSON({
-        featureProjection: 'EPSG:3857',
-      }).readFeature(f.geometry);
+      const feature = new Feature(
+        new GeoJSON({
+          featureProjection: 'EPSG:3857',
+        }).readGeometry(f.geometry),
+      );
       feature.setProperties(f.properties);
       feature.setId(`${f.properties.id}-${idx}`);
 
@@ -110,9 +112,11 @@ describe('wmMapCustomTracks', () => {
     wmMapCustomTracksDirective.reloadCustomTracks = true;
     fixture.detectChanges();
     const mockedSavedFeatures: Feature<Geometry>[] = mockSavedTracks.map((f, idx) => {
-      const feature = new GeoJSON({
-        featureProjection: 'EPSG:3857',
-      }).readFeature(f.geometry);
+      const feature = new Feature(
+        new GeoJSON({
+          featureProjection: 'EPSG:3857',
+        }).readGeometry(f.geometry),
+      );
       feature.setProperties(f.properties);
       feature.setId(`${f.properties.id}-${idx}`);
 
