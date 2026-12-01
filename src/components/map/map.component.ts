@@ -417,6 +417,10 @@ export class WmMapComponent implements OnChanges, AfterViewInit, OnDestroy {
       }).extend(extendControl),
       interactions: this.wmMapOnly ? this._disableInteractions() : this._initDefaultInteractions(),
       layers: this.tileLayers,
+      // La mappa vettoriale di wm-tiles chiede una tile per ogni sorgente (16 più il DEM): con il
+      // default di OpenLayers, 16 tile in caricamento alla volta, una vista resta in coda per
+      // secondi. Il server risponde in HTTP/2, quindi le richieste parallele costano poco (oc:9085).
+      maxTilesLoading: 64,
       moveTolerance: 3,
       target: this.mapContainer.nativeElement,
     });
