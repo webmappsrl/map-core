@@ -16,12 +16,40 @@ Nessuna, per ora.
 
 ## Bug trovati
 
-Nessuno, per ora.
+### 2026-12-01 — Con OpenLayers 10 le icone create da un `<img>` non venivano disegnate
+Trovato dalla review finale. Un `Icon` costruito con `img` su un'immagine con
+`complete === false` nasce in `LOADING` (`ol/style/Icon.js`), e niente lo porta più a `LOADED`:
+`IconImage.load()` esce se lo stato non è `IDLE`, nessuno ascolta il `load` dell'immagine, e il
+renderer disegna solo le icone in `LOADED` (`ol/renderer/vector.js`). In OpenLayers 7, con
+`imgSize`, l'icona nasceva già `LOADED`. Tolto `imgSize`, sparivano i marker di partenza e arrivo
+(`createIconFeatureFromHtml`, chiamata da `track.directive.ts` e `custom-tracks.directive.ts`) e i
+marker dei POI correlati costruiti con `createCanvasForHtml`. Corretto: `createIconFeatureFromHtml`
+e `createIconFromHtmlAndGeometry` passano l'SVG come `src` (data URL, `svgDataUrl()`), che
+OpenLayers carica da sé; `createCanvasForHtml` restituisce l'immagine già caricata. Test in
+`src/utils/ol-icons.spec.ts`, aggiunto a `configurations.ci.include`.
 
 ## Decisioni
 
-Nessuna, per ora.
+### 2026-11-30 — Rotture di OpenLayers 7 → 10
+- **Decide:** agente
+- Lette le upgrade notes dalla 7.2 alla 10.11. Correzioni nel codice: `imgSize` tolto da `Icon`
+  (`track.related-pois.directive.ts`, tre volte in `utils/ol.ts`); `getFeaturesInExtent()` passato
+  da `ol/source/VectorTile` a `ol/layer/VectorTile` (`layer.directive.ts`); `VectorSource` vuole il
+  tipo della feature (`VectorSource<Feature<Geometry>>`); `MapBrowserEvent` non accetta più
+  `UIEvent` (`MapBrowserEvent<PointerEvent>`); `GeoJSON.readFeature()` può restituire un array
+  (`custom-tracks.directive.ts` usa `new Feature(readGeometry(…))`); `ComponentFactoryResolver`
+  non esiste più in Angular 22 (`track.directive.ts` usa `createComponent(WmMapPopover)`).
+- **Scartato:** submodule compatibili con OpenLayers 7 e 10 insieme, troppo costoso.
+
+### 2026-12-01 — `@types/jasmine` 6
+- **Decide:** agente, dalla review finale
+- `jasmine-core` resta alla 6.3 (la 7 rompe `zone.js/testing`, vedi le note dell'app): anche i
+  tipi restano alla 6, perché quelli della 7 descrivono API che a runtime non ci sono.
 
 ## Follow-up
 
-Nessuno, per ora.
+- `createIconFromHtmlAndGeometry` cerca un canvas con id `ol-map`, che nella mappa è un `div`: non
+  la usa nessuno fuori dal suo spec.
+- `@angular/animations` è dichiarato fra le peerDependencies ma nessun file lo importa, e gli host
+  non lo installano. `surge` (devDependency, `surge-doc`/`surge-cov`) è alla 0.23, l'ultima è la
+  0.58.
