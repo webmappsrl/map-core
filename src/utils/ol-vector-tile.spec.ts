@@ -63,6 +63,14 @@ describe('initVectorTileLayer', () => {
       expect(tile.getFeatures()).toEqual([]);
     });
 
+    // S3, da cui la webapp legge i pbf, risponde 403 AccessDenied per un pbf che non esiste.
+    it('un 403 è un pbf vuoto, non un errore', async () => {
+      const tile = await loadTile(403);
+
+      expect(tile.getState()).toBe(TileState.LOADED);
+      expect(tile.getFeatures()).toEqual([]);
+    });
+
     it('un errore del server resta un errore', async () => {
       const tile = await loadTile(500);
 

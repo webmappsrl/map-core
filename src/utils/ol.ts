@@ -896,11 +896,15 @@ export function initInteractions(opt?: DefaultsOptions): Collection<Interaction>
   return defaultInteractions(opt);
 }
 
+// Codici con cui il server (404) e S3 (403) rispondono per un pbf che non esiste.
+const MISSING_PBF_STATUSES = [403, 404];
+
 /**
- * Carica un pbf delle tracce trattando il 404 come un pbf vuoto. Il server risponde 404 per le zone
- * senza tracce, e da OpenLayers 10 un tile di rendering con anche un solo pbf in errore non viene
- * disegnato: con il caricamento di default le tracce mancavano alla prima apertura della mappa,
- * finché un pan o uno zoom non le richiedeva (oc:9073). Gli altri errori restano errori.
+ * Carica un pbf delle tracce trattando 404 e 403 come un pbf vuoto. Per le zone senza tracce il pbf
+ * non esiste: il server risponde 404, S3 (da cui legge la webapp) 403 AccessDenied. Da OpenLayers 10
+ * un tile di rendering con anche un solo pbf in errore non viene disegnato: con il caricamento di
+ * default le tracce mancavano alla prima apertura della mappa, finché un pan o uno zoom non le
+ * richiedeva (oc:9073). Gli altri errori restano errori.
  *
  * @param tile tile vettoriale da caricare
  * @param url indirizzo del pbf
@@ -910,7 +914,7 @@ export function loadPbfTile(tile: Tile, url: string): void {
   vectorTile.setLoader((extent, _resolution, projection) => {
     fetch(url)
       .then(response => {
-        if (response.status === 404) {
+        if (MISSING_PBF_STATUSES.includes(response.status)) {
           vectorTile.setFeatures([]);
           return;
         }

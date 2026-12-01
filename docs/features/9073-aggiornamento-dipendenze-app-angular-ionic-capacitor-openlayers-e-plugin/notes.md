@@ -41,6 +41,12 @@ OpenLayers 7 il ripiego `useInterimTilesOnError` lo nascondeva. Corretto in `ini
 `ol-vector-tile.spec.ts` (rosso prima della correzione), verificato sull'app con Cypress: le
 tracce compaiono a 6 secondi dall'apertura senza toccare la mappa.
 
+Riprovato dal dev sulla webapp, le tracce mancavano ancora: lì i pbf arrivano da S3, che per un pbf
+inesistente risponde 403 AccessDenied invece di 404 (12 pbf su 16 all'apertura). `loadPbfTile`
+tratta come vuoti sia il 404 sia il 403; gli altri errori restano errori. Nuovo test «un 403 è un
+pbf vuoto» (rosso prima della correzione), verificato sulla webapp con Cypress: i tile di
+rendering passano da `ERROR` a caricati e le tracce compaiono a 9 secondi dall'apertura.
+
 ## Decisioni
 
 ### 2026-11-30 — Rotture di OpenLayers 7 → 10
