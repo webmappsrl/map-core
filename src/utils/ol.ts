@@ -22,7 +22,8 @@ import CircleStyle, {Options as CircleOptions} from 'ol/style/Circle';
 import * as localforage from 'localforage';
 import convexHull from 'ol-ext/geom/ConvexHull';
 import Polygon from 'ol/geom/Polygon';
-import {LoadFunction} from 'ol/Tile';
+import Tile, {LoadFunction} from 'ol/Tile';
+import VectorTile from 'ol/VectorTile';
 import {ALERT_POI_RADIUS, TRACK_ZINDEX} from '../readonly';
 import {
   CLUSTER_DISTANCE,
@@ -896,6 +897,40 @@ export function initInteractions(opt?: DefaultsOptions): Collection<Interaction>
 }
 
 /**
+ * Carica un pbf delle tracce trattando il 404 come un pbf vuoto. Il server risponde 404 per le zone
+ * senza tracce, e da OpenLayers 10 un tile di rendering con anche un solo pbf in errore non viene
+ * disegnato: con il caricamento di default le tracce mancavano alla prima apertura della mappa,
+ * finché un pan o uno zoom non le richiedeva (oc:9073). Gli altri errori restano errori.
+ *
+ * @param tile tile vettoriale da caricare
+ * @param url indirizzo del pbf
+ */
+export function loadPbfTile(tile: Tile, url: string): void {
+  const vectorTile = tile as VectorTile<any>;
+  vectorTile.setLoader((extent, _resolution, projection) => {
+    fetch(url)
+      .then(response => {
+        if (response.status === 404) {
+          vectorTile.setFeatures([]);
+          return;
+        }
+        if (!response.ok) {
+          vectorTile.onError();
+          return;
+        }
+        return response.arrayBuffer().then(data => {
+          const features = vectorTile.getFormat().readFeatures(data, {
+            extent,
+            featureProjection: projection,
+          });
+          vectorTile.setFeatures(features);
+        });
+      })
+      .catch(() => vectorTile.onError());
+  });
+}
+
+/**
  * @description
  * Initializes a vector tile layer with a given URL, style function, and tile load function.
  *
@@ -903,6 +938,7 @@ export function initInteractions(opt?: DefaultsOptions): Collection<Interaction>
  * @param styleFn the style function to apply to the features
  * @param tileLoadFn the function to load the vector tile data
  * @param maxZoom the maximum zoom level for tiles (default: 13)
+ * @param minZoom the minimum zoom level for tiles (default: 5)
  *
  * @returns the initialized vector tile layer
  */
@@ -911,6 +947,11 @@ export function initVectorTileLayer(
   styleFn: (feature: FeatureLike) => [Style] | Style,
   tileLoadFn: LoadFunction,
   maxZoom: number = 13,
+  // I pbf esistono solo dal livello 5 al 13 (wm-package, `PBF_MIN_ZOOM`/`PBF_MAX_ZOOM`). Senza il
+  // minimo, a zoom poco sotto 6 OpenLayers chiede il livello 4, che risponde 404: da OpenLayers 10
+  // un tile in errore resta vuoto, e le tracce non comparivano finché un pan o uno zoom non le
+  // richiedeva (oc:9073).
+  minZoom: number = 5,
 ): VectorTileLayer {
   if (!url) {
     return;
@@ -925,8 +966,9 @@ export function initVectorTileLayer(
       format: new MVT(),
       url: url,
       overlaps: false,
+      minZoom,
       maxZoom,
-      //  tileLoadFunction: tileLoadFn,
+      tileLoadFunction: loadPbfTile,
     }),
     style: styleFn,
   });
