@@ -16,8 +16,10 @@ import VectorSource from 'ol/source/Vector';
 
 import {WmMapBaseDirective} from '.';
 import {getLineStyle} from '../../src/utils';
+import {isBackgroundLayer} from '../utils/vector-background';
 import {WmMapComponent} from '../components';
 import {SELECTED_TRACK_ZINDEX} from '../readonly';
+import {DATA_LAYER_CLASS_NAME} from '../readonly/constants';
 @Directive({
   standalone: false,
   selector: '[wmMapTrackHighLight]',
@@ -60,6 +62,7 @@ export class WmMapTrackHighLightDirective extends WmMapBaseDirective implements 
       let highlightFeatureId = null;
       // Create the highlight layer for selected track feature
       this._highlightLayer = new VectorLayer({
+        className: DATA_LAYER_CLASS_NAME,
         source: new VectorSource({
           format: new GeoJSON(),
         }),
@@ -88,7 +91,7 @@ export class WmMapTrackHighLightDirective extends WmMapBaseDirective implements 
               }
             }
           },
-          {hitTolerance: 30},
+          {hitTolerance: 30, layerFilter: layer => !isBackgroundLayer(layer)},
         );
         if (added) {
           this.mapCmp.map.getViewport().style.cursor = 'pointer';

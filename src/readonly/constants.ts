@@ -32,3 +32,14 @@ export const LOCATION_RANGE_TILE_ZOOM = 8;
 export const LOCATION_RANGE_RADIUS_M = 1500;
 export const RENDER_BUFFER = 50;
 export const MIN_ZOOM_FOR_HOVER = 10;
+
+/**
+ * `className` dei layer di dati (tracce, POI, cluster, overlay) creati da map-core (oc:9085).
+ *
+ * OpenLayers fa disegnare un layer nel canvas del layer precedente quando hanno la stessa
+ * `className`. I layer della mappa di sfondo vettoriale di `ol-mapbox-style` hanno quella di serie,
+ * `ol-layer`, e `declutter: true`: le loro etichette e icone si disegnano dopo tutti i layer, sul
+ * canvas condiviso, quindi sopra tracce e POI. Una `className` diversa dà ai layer di dati un canvas
+ * loro, sopra lo sfondo. `ol-layer` resta, così il CSS che punta a quella classe continua a valere.
+ */
+export const DATA_LAYER_CLASS_NAME = 'ol-layer wm-data';

@@ -31,6 +31,7 @@ import {WmFeature} from '@wm-types/feature';
 import {Cluster} from 'ol/source';
 import Popup from 'ol-ext/overlay/Popup';
 import {createEmpty, extend} from 'ol/extent';
+import {DATA_LAYER_CLASS_NAME} from '../readonly/constants';
 
 const PADDING = [80, 80, 80, 80];
 const TRESHOLD_ENABLE_FIT = 2;
@@ -191,6 +192,7 @@ export class WmUgcPoisDirective extends WmMapBaseDirective implements OnChanges 
     this._selectedUgcPoiLayer = createLayer(this._selectedUgcPoiLayer, UGC_POI_ZINDEX + 100);
     const clusterSource: Cluster = this._ugcPoisClusterLayer.getSource();
     this._hullClusterLayer = new VectorLayer({
+      className: DATA_LAYER_CLASS_NAME,
       style: clusterHullStyle,
       source: clusterSource,
     });

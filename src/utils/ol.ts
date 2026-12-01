@@ -27,6 +27,7 @@ import VectorTile from 'ol/VectorTile';
 import {ALERT_POI_RADIUS, TRACK_ZINDEX} from '../readonly';
 import {
   CLUSTER_DISTANCE,
+  DATA_LAYER_CLASS_NAME,
   DEF_MAP_CLUSTER_CLICK_TOLERANCE,
   DEF_XYZ_URL,
 } from '../readonly/constants';
@@ -39,6 +40,8 @@ import {getTile} from './localForage';
 import {fromHEXToColor, getClusterStyle} from './styles';
 import TileLayer from 'ol/layer/Tile';
 import {ICONTROLSBUTTON, ICONTROLSTITLE} from '../types/model';
+import BaseLayer from 'ol/layer/Base';
+import {BACKGROUND_LAYER_PROP, buildVectorBackgroundLayer} from './vector-background';
 import GeoJSON from 'ol/format/GeoJSON';
 
 // Sorgente tile personalizzata per gestire il caricamento delle tile offline
@@ -113,12 +116,15 @@ export function arrayExtend(arr, data) {
  * ];
  * const tileLayers = _buildTileLayers(tiles);
  *
+ * Le voci con `source_type: 'vector'` diventano un `LayerGroup` (vedi `buildVectorBackgroundLayer`);
+ * tutte portano `BACKGROUND_LAYER_PROP`.
+ *
  * @param tiles An array of objects containing the tile name and URL.
- * @returns An array of TileLayers.
+ * @returns An array of background layers, one per entry.
  */
 export function buildTileLayers(
   tiles: (ICONTROLSTITLE | ICONTROLSBUTTON)[] | null,
-): TileLayer<XYZ>[] {
+): BaseLayer[] {
   /**
    * @description
    * Initialize the base source of the map
@@ -144,20 +150,25 @@ export function buildTileLayers(
         visible: true,
         zIndex: 0,
         className: 'webmapp',
+        properties: {[BACKGROUND_LAYER_PROP]: true},
       }),
     ];
   }
 
   const tilesMap = tiles
     .filter(tile => tile.type === 'button')
-    .map((tile: ICONTROLSBUTTON, index) => {
+    .map((tile: ICONTROLSBUTTON, index): BaseLayer => {
+      // Le voci vettoriali (oc:9085) sono un gruppo riempito in modo asincrono, con ripiego raster.
+      if (tile.source_type === 'vector') {
+        return buildVectorBackgroundLayer(tile, index);
+      }
       return new TileLayer({
         preload: Infinity,
         source: initBaseSource(tile.url),
         visible: index === 0,
         zIndex: index,
         className: Object.keys(tile)[0],
-        properties: {...tile},
+        properties: {...tile, [BACKGROUND_LAYER_PROP]: true},
       });
     });
 
@@ -169,6 +180,7 @@ export function buildTileLayers(
         visible: true,
         zIndex: 0,
         className: 'webmapp',
+        properties: {[BACKGROUND_LAYER_PROP]: true},
       }),
     ];
   }
@@ -363,6 +375,7 @@ export function createCluster(
 ): VectorLayer<Cluster> {
   if (clusterLayer == null) {
     clusterLayer = new AnimatedCluster({
+      className: DATA_LAYER_CLASS_NAME,
       name: 'cluster',
       animationDuration: 0,
       source: new Cluster({
@@ -586,6 +599,7 @@ export function createIconFromHtmlAndGeometry(html: string, position: Coordinate
 export function createLayer(layer: VectorLayer<VectorSource>, zIndex: number) {
   if (!layer) {
     layer = new VectorLayer({
+      className: DATA_LAYER_CLASS_NAME,
       source: new VectorSource({
         features: [],
       }),
@@ -962,6 +976,7 @@ export function initVectorTileLayer(
   }
 
   const layer = new VectorTileLayer({
+    className: DATA_LAYER_CLASS_NAME,
     zIndex: TRACK_ZINDEX,
     renderBuffer: 256,
     renderMode: 'vector',

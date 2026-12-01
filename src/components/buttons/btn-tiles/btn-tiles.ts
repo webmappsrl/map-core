@@ -1,4 +1,3 @@
-import {XYZ} from 'ol/source';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -9,7 +8,7 @@ import {
 } from '@angular/core';
 
 import {BehaviorSubject} from 'rxjs';
-import TileLayer from 'ol/layer/Tile';
+import BaseLayer from 'ol/layer/Base';
 
 @Component({
   selector: 'wm-btn-tiles',
@@ -32,7 +31,7 @@ import TileLayer from 'ol/layer/Tile';
   standalone: false,
 })
 export class BtnTiles implements OnChanges {
-  @Input() tileLayers: TileLayer<XYZ>[];
+  @Input() tileLayers: BaseLayer[];
 
   currentTileLayerIdx$: BehaviorSubject<number> = new BehaviorSubject<number>(0);
   currentValue = 'v0';

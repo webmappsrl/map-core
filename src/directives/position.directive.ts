@@ -16,6 +16,7 @@ import {filter, take} from 'rxjs/operators';
 import {circularPolygon, toRadians} from '../../src/utils/ol';
 import {WmMapComponent} from '../components';
 import {WmMapBaseDirective} from './base.directive';
+import {DATA_LAYER_CLASS_NAME} from '../readonly/constants';
 interface Bearing {
   cos: number;
   sin: number;
@@ -55,12 +56,14 @@ export class WmMapPositionDirective extends WmMapBaseDirective implements OnDest
   });
   private _lastBearings: Bearing[] = [];
   private _layerAccuracy = new VectorLayer({
+    className: DATA_LAYER_CLASS_NAME,
     source: new VectorSource({
       features: [this._featureAccuracy],
     }),
     zIndex: POSITION_ZINDEX - 10,
   });
   private _layerLocation = new VectorLayer({
+    className: DATA_LAYER_CLASS_NAME,
     source: new VectorSource({
       features: [this._featureLocation],
     }),

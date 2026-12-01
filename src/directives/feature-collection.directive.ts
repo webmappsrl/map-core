@@ -22,6 +22,7 @@ import {Store} from '@ngrx/store';
 import {partitionToggleState} from '../store/map-core.selector';
 import {WmFeatureCollection} from '@wm-types/feature';
 import {getFeatureCollection} from '@map-core/utils';
+import {DATA_LAYER_CLASS_NAME} from '../readonly/constants';
 
 @Directive({
   standalone: false,
@@ -189,6 +190,7 @@ export class WmMapFeatureCollectionDirective extends WmMapBaseDirective {
       this._featureCollectionLayer.getSource().clear();
     }
     this._featureCollectionLayer = new VectorLayer({
+      className: DATA_LAYER_CLASS_NAME,
       source: vectorSource,
       style: (f: Feature<Geometry>) => {
         f.setId(count);

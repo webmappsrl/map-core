@@ -12,6 +12,7 @@ import {default as VectorSource} from 'ol/source/Vector';
 import {Fill, Stroke, Style, Text} from 'ol/style';
 import {WmMapComponent} from '../components';
 import {WmMapBaseDirective} from './base.directive';
+import {isBackgroundLayer} from '../utils/vector-background';
 import {FEATURE_COLLECTION_ZINDEX} from '../readonly';
 import {Store} from '@ngrx/store';
 import {setHitMapFeatureCollections, setHitMapGeometry} from '../store/map-core.actions';
@@ -24,6 +25,7 @@ import {
   saveHitMapBoundaries,
   withCacheFallback,
 } from '@map-core/utils';
+import {DATA_LAYER_CLASS_NAME} from '../readonly/constants';
 @Directive({
   standalone: false,
   selector: '[wmMapHitMapCollection]',
@@ -98,7 +100,10 @@ export class WmMapHitMapDirective extends WmMapBaseDirective {
 
   onClick(evt: MapBrowserEvent<PointerEvent>): void {
     const feats = this.mapCmp.map
-      .getFeaturesAtPixel(evt.pixel, {hitTolerance: 30})
+      .getFeaturesAtPixel(evt.pixel, {
+        hitTolerance: 30,
+        layerFilter: layer => !isBackgroundLayer(layer),
+      })
       .filter(f => f.getProperties().carg_code != null);
     if (feats.length > 0) {
       const newSelectedFeature = feats[0] as Feature<Geometry>;
@@ -130,6 +135,7 @@ export class WmMapHitMapDirective extends WmMapBaseDirective {
 
     // Crea il nuovo TileLayer con zIndex subito dopo l'ultimo
     this._tileLayer = new TileLayer({
+      className: DATA_LAYER_CLASS_NAME,
       source: new CustomTileSource({
         url: 'https://carg.geosciences-ir.it/storage/cargmap/{z}/{x}/{y}.png',
         cacheSize: 50000,
@@ -185,6 +191,7 @@ export class WmMapHitMapDirective extends WmMapBaseDirective {
       this._hitMapLayer.getSource().clear();
     }
     this._hitMapLayer = new VectorLayer({
+      className: DATA_LAYER_CLASS_NAME,
       source: vectorSource,
       style: (f: Feature<Geometry>) => {
         f.setId(count);

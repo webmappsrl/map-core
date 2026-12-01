@@ -35,9 +35,11 @@ import {
   styleFn,
 } from '@map-core/utils';
 import {WmMapComponent} from '@map-core/components';
+import {isBackgroundLayer} from '../utils/vector-background';
 import {IDATALAYER, ILAYER} from '@map-core/types/layer';
 import {IMAP} from '@map-core/types/model';
 import {
+  DATA_LAYER_CLASS_NAME,
   DEF_ZOOM_ON_CLICK,
   MAP_ZOOM_ON_CLICK_TRESHOLD,
   FEATURES_IN_VIEWPORT_ZOOM_MIN,
@@ -56,6 +58,7 @@ import {FeatureLike} from 'ol/Feature';
 export class WmMapLayerDirective extends WmMapBaseDirective implements OnChanges {
 
   private _animatedVectorLayer: VectorLayer<VectorSource> = new VectorLayer({
+    className: DATA_LAYER_CLASS_NAME,
     source: new VectorSource({
       format: new GeoJSON(),
     }),
@@ -277,7 +280,7 @@ export class WmMapLayerDirective extends WmMapBaseDirective implements OnChanges
     }
     const otherFeatures = this.mapCmp.map.getFeaturesAtPixel(evt.pixel, {
       hitTolerance: 10,
-      layerFilter: layer => layer != this._vectorTileLayer,
+      layerFilter: layer => layer != this._vectorTileLayer && !isBackgroundLayer(layer),
     });
     if (otherFeatures.length > 0) {
       return;
