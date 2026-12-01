@@ -28,6 +28,19 @@ e `createIconFromHtmlAndGeometry` passano l'SVG come `src` (data URL, `svgDataUr
 OpenLayers carica da sé; `createCanvasForHtml` restituisce l'immagine già caricata. Test in
 `src/utils/ol-icons.spec.ts`, aggiunto a `configurations.ci.include`.
 
+### 2026-12-01 — Le tracce mancavano alla prima apertura della mappa
+Segnalato dal dev: aprendo la tab Mappa le tracce comparivano solo dopo un pan o uno zoom.
+Riprodotto con Cypress e misurato: alla fine dell'animazione iniziale la vista è a zoom 5,96, e
+OpenLayers chiede i pbf al livello 4, che il server non ha (wm-package genera i pbf dal livello 5
+al 13, `PBF_MIN_ZOOM`/`PBF_MAX_ZOOM`); in più il server risponde 404 per i pbf delle zone senza
+tracce. OpenLayers mette in `ERROR` un tile di rendering appena uno dei suoi pbf fallisce, e da
+OpenLayers 10 un tile in errore non viene disegnato e non tiene aperto il rendering: la mappa si
+considera completa e le tracce restano fuori finché un altro rendering non chiede altri tile. In
+OpenLayers 7 il ripiego `useInterimTilesOnError` lo nascondeva. Corretto in `initVectorTileLayer`:
+`loadPbfTile` tratta il 404 come pbf vuoto, la sorgente dichiara `minZoom: 5`. Test in
+`ol-vector-tile.spec.ts` (rosso prima della correzione), verificato sull'app con Cypress: le
+tracce compaiono a 6 secondi dall'apertura senza toccare la mappa.
+
 ## Decisioni
 
 ### 2026-11-30 — Rotture di OpenLayers 7 → 10
