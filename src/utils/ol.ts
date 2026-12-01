@@ -456,6 +456,19 @@ export function createHull(): any {
 }
 
 /**
+ * SVG come data URL, da passare come `src` a un `Icon`: OpenLayers carica l'immagine da sé e la
+ * disegna quando è pronta. Con `img` invece serve un'immagine già caricata: da OpenLayers 10 un
+ * `<img>` ancora in caricamento lascia l'icona in `LOADING` per sempre, e il marker non compare
+ * (oc:9073).
+ *
+ * @param html markup SVG dell'icona
+ * @returns il data URL dell'SVG
+ */
+export function svgDataUrl(html: string): string {
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(html)}`;
+}
+
+/**
  * @description
  * Creates an OpenLayers Feature with an icon style based on an HTML string (SVG).
  *
@@ -489,7 +502,7 @@ export function createIconFeatureFromHtml(html: string, position: Coordinate): F
   const style = new Style({
     image: new Icon({
       anchor: [0.5, 0.5],
-      img: img,
+      src: svgDataUrl(html),
       opacity: 1,
       crossOrigin: 'anonymous',
     }),
@@ -551,7 +564,7 @@ export function createIconFromHtmlAndGeometry(html: string, position: Coordinate
     geometry: new Point(position),
     image: new Icon({
       anchor: [0.5, 0.5],
-      img: img,
+      src: svgDataUrl(html),
       opacity: 1,
     }),
     zIndex: 999999999,
