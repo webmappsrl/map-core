@@ -381,9 +381,15 @@ function elevationSource(
     loader: async (z: number, x: number, y: number) => {
       // la tile e le 8 vicine; fuori copertura (404) la tile vale quota 0, così il bordo dell'area
       // generata non diventa un muro nell'ombra
-      const t = await Promise.all(
-        [-1, 0, 1].flatMap(dy => [-1, 0, 1].map(dx => elevationsOf(z, x + dx, y + dy))),
-      );
+      // riga per riga, come legge `band(j) * 3 + band(i)`; niente `flatMap`, che la lib di
+      // TypeScript degli spec (prima di es2019) non conosce
+      const neighbours: ReturnType<typeof elevationsOf>[] = [];
+      for (const dy of [-1, 0, 1]) {
+        for (const dx of [-1, 0, 1]) {
+          neighbours.push(elevationsOf(z, x + dx, y + dy));
+        }
+      }
+      const t = await Promise.all(neighbours);
       const center = t[4] ?? new Float32Array(size * size);
       const out = new Float32Array(side * side);
       const band = (v: number) => (v < 0 ? 0 : v < size ? 1 : 2);
