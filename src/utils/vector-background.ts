@@ -6,6 +6,7 @@ import View from 'ol/View';
 import BaseLayer from 'ol/layer/Base';
 import LayerGroup from 'ol/layer/Group';
 import TileLayer from 'ol/layer/Tile';
+import VectorTileLayer from 'ol/layer/VectorTile';
 import VectorTileSource from 'ol/source/VectorTile';
 import {DEF_XYZ_URL} from '../readonly/constants';
 import {ICONTROLSBUTTON} from '../types/model';
@@ -91,6 +92,11 @@ export function buildVectorBackgroundLayer(tile: ICONTROLSBUTTON, index: number)
     layers.push(fallbackLayer);
   };
 
+  if (USE_MAPLIBRE_BACKGROUND) {
+    loadMapLibreBackground(tile, group, fallback);
+    return group;
+  }
+
   // Il caricamento dei font va in parallelo al fetch dello style e non fallisce mai.
   Promise.all([resolveVectorStyle(tile.style_url), loadLabelFonts()])
     .then(([{style, fromCache}]) => {
@@ -119,6 +125,388 @@ export function buildVectorBackgroundLayer(tile: ICONTROLSBUTTON, index: number)
     .catch(fallback);
 
   return group;
+}
+
+/**
+ * Ridisegna i layer `hybrid` dello sfondo dopo uno zoom indietro (oc:9085, tampone).
+ *
+ * Dopo un fit su una traccia (fino a ~z13) e uno zoom indietro a z9, nella webapp i canvas delle
+ * tile al centro restavano trasparenti con lo stato «già disegnata», e OpenLayers non li
+ * ridisegnava più: restava il solo colore di fondo. La causa non è nota: nella preview di
+ * `wm-tiles` con le stesse versioni di OpenLayers non si riproduce. `changed()` ricostruisce le
+ * tile visibili, quindi si chiama solo quando il livello intero di zoom scende, non a ogni `moveend`.
+ * Da chiamare a ogni `moveend` della mappa.
+ */
+export function refreshBackgroundAfterZoomOut(map: OlMap): void {
+  const zoom = map.getView()?.getZoom();
+  if (zoom == null) {
+    return;
+  }
+  const level = Math.round(zoom);
+  const previous = lastBackgroundLevel.get(map);
+  lastBackgroundLevel.set(map, level);
+  if (previous == null || level >= previous) {
+    return;
+  }
+  map.getAllLayers().forEach(layer => {
+    if (
+      layer instanceof VectorTileLayer &&
+      layer.getRenderMode() === 'hybrid' &&
+      isBackgroundLayer(layer) &&
+      layer.getVisible()
+    ) {
+      layer.changed();
+    }
+  });
+}
+
+/** Ultimo livello intero di zoom visto da `refreshBackgroundAfterZoomOut`, per mappa. */
+const lastBackgroundLevel = new WeakMap<OlMap, number>();
+
+/**
+ * PROTOTIPO oc:9085: lo sfondo vettoriale disegnato da MapLibre GL dentro OpenLayers.
+ *
+ * Al posto dei ~64 layer `hybrid` di `ol-mapbox-style`, un solo layer di
+ * `@geoblocks/ol-maplibre-layer`: MapLibre disegna tutto lo style in WebGL e legge le tile nei
+ * Web Worker. A ogni frame il layer allinea la camera di MapLibre alla `View`, quindi la mappa
+ * resta OpenLayers: interazioni, tracce, POI e hit-test non cambiano (lo sfondo ne è escluso da
+ * `isBackgroundLayer`). Le librerie si caricano solo quando serve una mappa vettoriale.
+ *
+ * Lo style è quello di OpenLayers convertito da `adaptStyleForMapLibre`; il rilievo è quello della
+ * preview, fra due mappe MapLibre (`addMapLibreHillshade`); tile, sprite e glifi passano dalla
+ * cache delle aree scaricate (`registerMapLibreProtocol`).
+ */
+export const USE_MAPLIBRE_BACKGROUND = true;
+
+function loadMapLibreBackground(
+  tile: ICONTROLSBUTTON,
+  group: LayerGroup,
+  fallback: (err: unknown) => void,
+): void {
+  const styleUrl = tile.style_url;
+  if (styleUrl == null || styleUrl === '') {
+    fallback(new Error('style_url mancante'));
+    return;
+  }
+  const devicePixelRatio = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+  // MapLibre cerca il suo worker accanto al proprio bundle (`import.meta.url`), che il bundler
+  // dell'app non conserva: il file è copiato fra gli asset (`angular.json`, cartella `maplibre`).
+  // Lo style come nel percorso `ol-mapbox-style`: dalla rete, o dalla cache delle aree scaricate
+  // quando la rete non risponde.
+  Promise.all([
+    import('maplibre-gl'),
+    import('@geoblocks/ol-maplibre-layer'),
+    resolveVectorStyle(styleUrl),
+  ])
+    .then(([maplibre, {MapLibreLayer}, {style: styleOl, fromCache}]) => {
+      maplibre.setWorkerUrl(new URL('maplibre/maplibre-gl-worker.mjs', document.baseURI).href);
+      if (isDisposed(group)) {
+        return;
+      }
+      const cacheReader = createVectorCacheReader(styleOl, styleUrl, fromCache);
+      registerMapLibreProtocol(maplibre, cacheReader);
+      const style = adaptStyleForMapLibre(styleOl);
+      // A pixel ratio dimezzato MapLibre sceglierebbe lo sprite @1x anche su uno schermo @2x, e
+      // ingrandirebbe le icone: lo sprite si sceglie sulla densità dello schermo. È anche la
+      // variante che il download delle aree salva (`downloadSprite`).
+      if (typeof style.sprite === 'string' && devicePixelRatio >= 1.5 && devicePixelRatio / 2 <= 1) {
+        style.sprite = `${style.sprite}@2x`;
+      }
+      routeThroughCache(style, styleUrl);
+      const createLayer = (layers: any[]) => {
+        const layer = new MapLibreLayer({
+          className: 'ol-layer wm-maplibre',
+          // MapLibre allo zoom di OpenLayers: con tile da 512 lo stesso zoom vale il doppio della
+          // scala, quindi il contenitore è grande il doppio e ridotto a metà in CSS, e il pixel
+          // ratio è dimezzato. I pixel del canvas restano quelli dello schermo.
+          translateZoom: (zoom: number) => zoom + 1,
+          mapLibreOptions: {style: {...style, layers}, pixelRatio: devicePixelRatio / 2},
+        });
+        // Il layer crea la mappa MapLibre (e il suo contenitore) in `loadMapLibreMap`, chiamato
+        // quando entra nella mappa e quando cambia il target: lì si ingrandisce il contenitore.
+        const anyLayer = layer as any;
+        const loadMapLibreMap = anyLayer.loadMapLibreMap.bind(layer);
+        anyLayer.loadMapLibreMap = () => {
+          loadMapLibreMap();
+          const mapLibreMap = layer.mapLibreMap;
+          if (mapLibreMap == null) {
+            return;
+          }
+          const container = mapLibreMap.getContainer();
+          container.style.width = '200%';
+          container.style.height = '200%';
+          container.style.transform = 'scale(0.5)';
+          container.style.transformOrigin = '0 0';
+          mapLibreMap.on('error', evt => console.error('[map-core] MapLibre', evt?.error ?? evt));
+        };
+        return layer;
+      };
+      // Il rilievo della preview (`hillshade.ts`) si compone in `multiply`/`overlay` sul disegno
+      // sottostante, e va sopra le superfici e sotto le curve di livello: lo style si divide lì in
+      // due mappe MapLibre, con i layer WebGL del rilievo in mezzo. La prima disegna solo sfondo e
+      // superfici, quindi costa poco.
+      const allLayers: any[] = style.layers ?? [];
+      const contourIndex = allLayers.findIndex(l => typeof l.id === 'string' && l.id.startsWith('contour'));
+      if (contourIndex <= 0) {
+        group.getLayers().push(createLayer(allLayers));
+        return;
+      }
+      group.getLayers().push(createLayer(allLayers.slice(0, contourIndex)));
+      addMapLibreHillshade(group, styleOl, cacheReader);
+      group.getLayers().push(createLayer(allLayers.slice(contourIndex)));
+    })
+    .catch(fallback);
+}
+
+/**
+ * PROTOTIPO oc:9085: il rilievo della preview fra le due mappe MapLibre.
+ *
+ * Gli stessi layer WebGL di OpenLayers del percorso `ol-mapbox-style` (`buildHillshade`), con le
+ * fasce di `metadata['wm:hillshade']` dello style OpenLayers, in coda al gruppo. Senza WebGL o con
+ * un errore la mappa resta piatta. Le tile del DEM passano dalla cache delle aree scaricate.
+ */
+function addMapLibreHillshade(group: LayerGroup, styleOl: any, cacheReader: VectorCacheReader): void {
+  const meta = styleOl?.metadata?.['wm:hillshade'];
+  const demSource = meta != null ? styleOl.sources?.[meta.source] : null;
+  if (demSource == null) {
+    return;
+  }
+  try {
+    const hillshade = buildHillshade(
+      demSource,
+      Array.isArray(meta.fasce) ? meta.fasce : [],
+      cacheReader.demTileResolver(meta.source),
+    );
+    hillshade.layers.forEach(layer => {
+      layer.set(BACKGROUND_LAYER_PROP, true);
+      group.getLayers().push(layer);
+    });
+    followViewZoom(hillshade);
+  } catch (err) {
+    console.warn('[map-core] hillshade disattivato', err);
+  }
+}
+
+/** Il protocollo con cui MapLibre chiede tile, sprite e glifi a `registerMapLibreProtocol`. */
+const MAPLIBRE_PROTOCOL = 'wmvector';
+
+/** Il lettore della cache dello style in uso: il protocollo di MapLibre è globale, lo style no. */
+let mapLibreCacheReader: VectorCacheReader | null = null;
+
+/** I glifi negli asset di map-core (`assets/glyphs`): i font dello style e gli intervalli dei testi italiani. */
+const LOCAL_GLYPH_FONTS = new Set(['Noto Sans Regular', 'Noto Sans Italic', 'Noto Sans Bold']);
+const LOCAL_GLYPH_RANGES = new Set(['0-255', '256-511', '8192-8447']);
+
+/** Il template dei glifi sul server, per i caratteri fuori dagli intervalli locali. */
+let mapLibreRemoteGlyphs: string | null = null;
+
+/**
+ * PROTOTIPO oc:9085: tile, sprite e glifi di MapLibre passano dalla cache delle aree scaricate.
+ *
+ * `routeThroughCache` riscrive gli URL dello style come `wmvector://<tipo>/<url>`, e qui ognuno
+ * va allo stesso lettore cache-first del percorso `ol-mapbox-style` (`createVectorCacheReader`):
+ * le tile sono quelle salvate da `downloadVectorArea`, con le stesse chiavi. I glifi non stanno
+ * nelle aree: si leggono dagli asset di map-core (Noto Sans, gli intervalli dei testi italiani),
+ * poi dal server di wm-tiles, e senza rete diventano un intervallo vuoto invece di un errore.
+ */
+function registerMapLibreProtocol(maplibre: any, cacheReader: VectorCacheReader): void {
+  mapLibreCacheReader = cacheReader;
+  if (maplibre.getProtocol?.(MAPLIBRE_PROTOCOL) != null) {
+    return;
+  }
+  const toData = async (response: Response, type: string): Promise<{data: unknown}> =>
+    type === 'json' ? {data: await response.json()} : {data: await response.arrayBuffer()};
+  const fromNetwork = async (url: string, type: string, signal: AbortSignal): Promise<{data: unknown}> => {
+    const response = await fetch(url, {signal});
+    if (response.status === 204 || response.status === 404) {
+      return {data: new ArrayBuffer(0)};
+    }
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status} ${url}`);
+    }
+    return toData(response, type);
+  };
+  maplibre.addProtocol(MAPLIBRE_PROTOCOL, async (params: any, abortController: AbortController) => {
+    const rest: string = params.url.slice(`${MAPLIBRE_PROTOCOL}://`.length);
+    const slash = rest.indexOf('/');
+    const kind = rest.slice(0, slash);
+    const target = rest.slice(slash + 1);
+    const signal = abortController.signal;
+    if (kind === 'glyphs') {
+      const [fontstack, range] = decodeURIComponent(target).split('/');
+      // Solo gli intervalli che ci sono: un hosting con fallback sulla SPA risponderebbe a un
+      // asset mancante con `index.html` e 200, e MapLibre lo leggerebbe come glifi.
+      if (LOCAL_GLYPH_FONTS.has(fontstack) && LOCAL_GLYPH_RANGES.has(range)) {
+        try {
+          const local = await fetch(new URL(`map-core/assets/glyphs/${fontstack}/${range}.pbf`, document.baseURI));
+          if (local.ok) {
+            return {data: await local.arrayBuffer()};
+          }
+        } catch {
+          // asset non raggiungibile: si prova il server
+        }
+      }
+      if (mapLibreRemoteGlyphs != null) {
+        try {
+          const remote = mapLibreRemoteGlyphs
+            .replace('{fontstack}', encodeURIComponent(fontstack))
+            .replace('{range}', range);
+          return await fromNetwork(remote, 'arrayBuffer', signal);
+        } catch {
+          // senza rete: intervallo vuoto, quei caratteri non si disegnano
+        }
+      }
+      return {data: new ArrayBuffer(0)};
+    }
+    const reader = mapLibreCacheReader;
+    const type = kind === 'tile' ? 'Tiles' : target.endsWith('.json') ? 'Sprite' : 'SpriteImage';
+    const resolved = await reader?.transformRequest(target, type);
+    if (resolved instanceof Response) {
+      return toData(resolved, params.type);
+    }
+    return fromNetwork(typeof resolved === 'string' ? resolved : target, params.type, signal);
+  });
+}
+
+/** Gli URL di tile vettoriali, sprite e glifi dello style passano da `registerMapLibreProtocol`. */
+function routeThroughCache(style: any, styleUrl: string): void {
+  const absolute = (url: string): string => decodeURI(new URL(url, styleUrl).href);
+  Object.values<any>(style.sources ?? {}).forEach(source => {
+    if (source?.type === 'vector' && Array.isArray(source.tiles)) {
+      source.tiles = source.tiles.map((t: string) => `${MAPLIBRE_PROTOCOL}://tile/${absolute(t)}`);
+    }
+  });
+  if (typeof style.sprite === 'string') {
+    style.sprite = `${MAPLIBRE_PROTOCOL}://sprite/${absolute(style.sprite)}`;
+  }
+  if (typeof style.glyphs === 'string') {
+    mapLibreRemoteGlyphs = absolute(style.glyphs);
+    style.glyphs = `${MAPLIBRE_PROTOCOL}://glyphs/{fontstack}/{range}`;
+  }
+}
+
+/** Proprietà espresse in pixel CSS: a pixel ratio dimezzato raddoppiano. */
+const MAPLIBRE_PIXEL_PROPERTIES = new Set([
+  'circle-radius',
+  'circle-stroke-width',
+  'circle-translate',
+  'icon-size',
+  'icon-padding',
+  'line-offset',
+  'line-width',
+  'line-gap-width',
+  'line-blur',
+  'symbol-spacing',
+  'text-halo-width',
+  'text-halo-blur',
+  'text-padding',
+  'text-size',
+  'fill-translate',
+]);
+
+/** Layer di superficie: senza il contorno sfumato che MapLibre disegna attorno ai poligoni. */
+const MAPLIBRE_SURFACE_LAYERS = new Set(['landcover-fill', 'landcover-osm', 'clc-fill']);
+
+const isZoomStepOrInterpolate = (v: any): boolean =>
+  Array.isArray(v) &&
+  ((v[0] === 'step' && JSON.stringify(v[1]) === '["zoom"]') ||
+    (v[0] === 'interpolate' && JSON.stringify(v[2]) === '["zoom"]'));
+
+/** Le soglie di zoom di un'espressione salgono di `delta`. */
+function shiftZoomStops(v: any, delta: number): any {
+  if (!isZoomStepOrInterpolate(v)) {
+    return v;
+  }
+  return v.map((x: any, i: number) => (i >= 3 && i % 2 === 1 ? x + delta : x));
+}
+
+/** Moltiplica per `factor` il valore, o le uscite di un'espressione di zoom. */
+function scaleValue(v: any, factor: number): any {
+  if (typeof v === 'number') {
+    return v * factor;
+  }
+  if (isZoomStepOrInterpolate(v)) {
+    const isOutput = (i: number) => (v[0] === 'step' ? i === 2 || (i >= 4 && i % 2 === 0) : i >= 4 && i % 2 === 0);
+    return v.map((x: any, i: number) => (isOutput(i) ? scaleValue(x, factor) : x));
+  }
+  if (Array.isArray(v) && typeof v[0] === 'number') {
+    return v.map((x: number) => x * factor);
+  }
+  if (Array.isArray(v)) {
+    return ['*', factor, v];
+  }
+  throw new Error(`valore non numerico: ${JSON.stringify(v)}`);
+}
+
+/**
+ * PROTOTIPO oc:9085: lo style OpenLayers di wm-tiles pronto per MapLibre allo zoom di OpenLayers
+ * con pixel ratio dimezzato.
+ *
+ * È la copia di `adattaStile` di wm-tiles (`src/raster/stile-nativo.js`) con
+ * `soglieIntere: false`, la stessa conversione che wm-tiles usa per i PNG: soglie e
+ * `minzoom`/`maxzoom` salgono di uno, le grandezze in pixel raddoppiano, la spaziatura del testo
+ * lungo le linee raddoppia ancora (OpenLayers lo ripete ogni `symbol-spacing x 2`), le superfici
+ * perdono il bordo sfumato. Va tolta quando wm-tiles pubblica `/style-maplibre-ol.json`, che
+ * serve lo stesso risultato.
+ */
+function adaptStyleForMapLibre(styleOl: any): any {
+  const style = structuredClone(styleOl);
+  Object.values<any>(style.sources ?? {}).forEach(source => {
+    if (source?.type === 'vector') {
+      delete source.tileSize;
+    }
+  });
+  (style.layers ?? []).forEach((l: any) => {
+    if (MAPLIBRE_SURFACE_LAYERS.has(l.id)) {
+      (l.paint ??= {})['fill-antialias'] = false;
+    }
+    if (l.minzoom !== undefined) {
+      l.minzoom = l.minzoom + 1;
+    }
+    if (l.maxzoom !== undefined) {
+      l.maxzoom = l.maxzoom + 1;
+    }
+    if (l.type === 'line') {
+      (l.paint ??= {})['line-width'] ??= 1;
+    }
+    if (l.type === 'circle') {
+      (l.paint ??= {})['circle-radius'] ??= 5;
+    }
+    if (l.type === 'symbol') {
+      l.layout ??= {};
+      if (l.layout['icon-image'] !== undefined) {
+        l.layout['icon-size'] ??= 1;
+        l.layout['icon-padding'] ??= 2;
+      }
+      if (l.layout['text-field'] !== undefined) {
+        l.layout['text-size'] ??= 16;
+        l.layout['text-padding'] ??= 2;
+        if (Array.isArray(l.layout['text-padding']) && l.layout['text-padding'][0] === '-') {
+          l.layout['text-padding'] = 0;
+        }
+      }
+      if (l.layout['symbol-placement'] === 'line') {
+        l.layout['symbol-spacing'] ??= 250;
+      }
+      const textOnLine =
+        l.layout['symbol-placement'] === 'line' &&
+        l.layout['text-field'] !== undefined &&
+        l.layout['icon-image'] === undefined;
+      if (textOnLine) {
+        l.layout['symbol-spacing'] = scaleValue(l.layout['symbol-spacing'], 2);
+      }
+    }
+    ['paint', 'layout'].forEach(group => {
+      Object.entries<any>(l[group] ?? {}).forEach(([key, value]) => {
+        let adapted = shiftZoomStops(value, 1);
+        if (MAPLIBRE_PIXEL_PROPERTIES.has(key)) {
+          adapted = scaleValue(adapted, 2);
+        }
+        l[group][key] = adapted;
+      });
+    });
+  });
+  return style;
 }
 
 /**

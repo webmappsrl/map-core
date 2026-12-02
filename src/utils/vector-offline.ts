@@ -326,10 +326,13 @@ export function createVectorCacheReader(style: any, styleUrl: string, fromCache:
     // Il loader delle tile vettoriali di `ol-mapbox-style` non guarda `response.ok`: un 404 arriverebbe
     // al parser MVT come HTML, per questo la rete la chiede `resolveTile` e una tile che non esiste
     // diventa una tile vuota. Senza rete né cache rigetta, e `ol-mapbox-style` mette la tile in errore.
+    // Il body si legge qui e non nel loader di `ol-mapbox-style`, che non ha `catch` su
+    // `arrayBuffer()`: un body interrotto lascerebbe la tile in caricamento per sempre. Letto qui,
+    // l'errore passa dal `catch` di `resolveTile` (copia in cache, se c'è, o tile in errore).
     return resolveTile<Response>(
       key,
       url,
-      response => Promise.resolve(response),
+      response => response.arrayBuffer().then(data => new Response(data)),
       record => new Response(record.data ?? new ArrayBuffer(0)),
       new Response(new ArrayBuffer(0)),
     );
