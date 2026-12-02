@@ -39,6 +39,7 @@ import {filter, take} from 'rxjs/operators';
 import {Icon} from 'ol/style';
 import {fromLonLat} from 'ol/proj';
 import {WmSlopeChartHoverElements} from '@wm-types/slope-chart';
+import {DATA_LAYER_CLASS_NAME} from '../readonly/constants';
 const POINTER_TRACK_ZINDEX = TRACK_DIRECTIVE_ZINDEX + 1;
 const FLAG_TRACK_ZINDEX = TRACK_DIRECTIVE_ZINDEX + 2;
 
@@ -203,6 +204,7 @@ export class WmMapTrackDirective extends WmMapBaseDirective implements OnChanges
       : null;
 
     this._trackLayer = new VectorLayer({
+      className: DATA_LAYER_CLASS_NAME,
       source: new VectorSource({
         format: new GeoJSON(),
         features: this._trackFeatures,
@@ -257,6 +259,7 @@ export class WmMapTrackDirective extends WmMapBaseDirective implements OnChanges
       }
       if (!this._elevationChartLayer) {
         this._elevationChartLayer = new VectorLayer({
+          className: DATA_LAYER_CLASS_NAME,
           source: this._elevationChartSource,
           style: feature => {
             if (feature.getGeometry().getType() === 'Point') {
@@ -430,6 +433,7 @@ export class WmMapTrackDirective extends WmMapBaseDirective implements OnChanges
         }
       }
       this._startEndLayer = new VectorLayer({
+        className: DATA_LAYER_CLASS_NAME,
         zIndex: FLAG_TRACK_ZINDEX,
         source: new VectorSource({
           features: [this._startFeature, this._endFeature],

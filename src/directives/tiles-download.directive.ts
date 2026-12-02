@@ -28,6 +28,7 @@ import {
   TILES_DOWNLOAD_ZOOM_MIN,
 } from '@map-core/readonly';
 import {Text} from 'ol/style';
+import {DATA_LAYER_CLASS_NAME} from '../readonly/constants';
 
 @Directive({
   standalone: false,
@@ -102,6 +103,7 @@ export class WmMapTilesDownloadDirective extends WmMapBaseDirective implements O
   private _init(): void {
     this._vectorSource = new VectorSource();
     this._vectorLayer = new VectorLayer({
+      className: DATA_LAYER_CLASS_NAME,
       source: this._vectorSource,
       style: new Style({
         stroke: new Stroke({
@@ -267,6 +269,7 @@ export class WmMapTilesDownloadDirective extends WmMapBaseDirective implements O
     });
 
     this._boundingBoxesLayer = new VectorLayer({
+      className: DATA_LAYER_CLASS_NAME,
       source: vectorSource,
       style: (f: Feature<Geometry>) => {
         f.setId(count);

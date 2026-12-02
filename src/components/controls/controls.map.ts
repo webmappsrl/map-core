@@ -9,7 +9,7 @@ import {
   SimpleChanges,
   ViewEncapsulation,
 } from '@angular/core';
-import TileLayer from 'ol/layer/Tile';
+import BaseLayer from 'ol/layer/Base';
 import {BehaviorSubject} from 'rxjs';
 import {ICONTROLS, ICONTROLSBUTTON} from '../../types/model';
 
@@ -42,9 +42,9 @@ export class WmMapControls implements OnChanges, OnInit {
    */
   @Input() conf: ICONTROLS;
   /**
-   * Livelli della mappa di tipo TileLayer.
+   * Livelli della mappa di sfondo: `TileLayer` per le raster, `LayerGroup` per le vettoriali.
    */
-  @Input() tileLayers: TileLayer<any>[];
+  @Input() tileLayers: BaseLayer[];
   /**
    * Funzione di traduzione personalizzabile passata dall'esterno.
    */
@@ -183,10 +183,10 @@ export class WmMapControls implements OnChanges, OnInit {
 
   /**
    * Metodo privato per controllare se ci sono più di un livello della mappa.
-   * @param {TileLayer<any>[]} layers Array di livelli della mappa.
+   * @param {BaseLayer[]} layers Array di livelli della mappa.
    * @returns {boolean} True se ci sono più di un livello della mappa, altrimenti false.
    */
-  private _hasMultipleLayers(layers: TileLayer<any>[]): boolean {
+  private _hasMultipleLayers(layers: BaseLayer[]): boolean {
     return layers && layers.length > 1;
   }
 

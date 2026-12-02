@@ -35,7 +35,8 @@ import {MapBrowserEvent, View, Map} from 'ol';
 import {Geometry, Point, Polygon} from 'ol/geom';
 import {Style, Stroke, Fill, Icon} from 'ol/style';
 import VectorLayer from 'ol/layer/Vector';
-import {Cluster} from 'ol/source';
+import TileLayer from 'ol/layer/Tile';
+import {Cluster, XYZ} from 'ol/source';
 import VectorSource from 'ol/source/Vector';
 import AnimatedCluster from 'ol-ext/layer/AnimatedCluster';
 import {getClusterStyle} from './styles';
@@ -595,7 +596,8 @@ describe('ol', () => {
       url: tile.url,
     }));
 
-    const result = buildTileLayers(tiles).map(tileLayer => ({
+    // Le voci raster restano TileLayer: il tipo di ritorno è BaseLayer[] per le vettoriali (oc:9085).
+    const result = (buildTileLayers(tiles) as TileLayer<XYZ>[]).map(tileLayer => ({
       preload: tileLayer.getPreload(),
       visible: tileLayer.getVisible(),
       zIndex: tileLayer.getZIndex(),

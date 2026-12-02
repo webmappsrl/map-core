@@ -29,6 +29,7 @@ import {CLUSTER_ZINDEX, FLAG_TRACK_ZINDEX, ICN_PATH} from '../readonly';
 import {ILAYER} from '../types/layer';
 import {WmFeature} from '@wm-types/feature';
 import {Point} from 'geojson';
+import {DATA_LAYER_CLASS_NAME} from '../readonly/constants';
 const PADDING = [80, 80, 80, 80];
 @Directive({
   standalone: false,
@@ -369,6 +370,7 @@ export class WmMapPoisDirective extends WmMapBaseDirective implements OnChanges 
     this._poisClusterLayer.setVisible(false);
     const clusterSource: Cluster = this._poisClusterLayer.getSource();
     this._hullClusterLayer = new VectorLayer({
+      className: DATA_LAYER_CLASS_NAME,
       style: clusterHullStyle,
       source: clusterSource,
     });

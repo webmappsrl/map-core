@@ -9,6 +9,7 @@ import LineString from 'ol/geom/LineString';
 import {fromLonLat} from 'ol/proj';
 import {Location} from '../types/location';
 import {RENDER_BUFFER, TRACK_RECORD_ZINDEX} from '@map-core/readonly';
+import {DATA_LAYER_CLASS_NAME} from '../readonly/constants';
 
 @Directive({
   standalone: false,
@@ -80,6 +81,7 @@ export class WmMapTrackRecordDirective extends WmMapBaseDirective implements OnC
     });
 
     this._featureLayer = new VectorLayer({
+      className: DATA_LAYER_CLASS_NAME,
       source,
       style: getLineStyle(this.TRACK_COLOR),
       zIndex: TRACK_RECORD_ZINDEX,

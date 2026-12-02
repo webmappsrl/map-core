@@ -27,12 +27,14 @@ import VectorSource from 'ol/source/Vector';
 import {filter, take} from 'rxjs/operators';
 import {createIconFeatureFromSrc} from '../../src/utils/ol';
 import {getLineStyle} from '../../src/utils/styles';
+import {isBackgroundLayer} from '../utils/vector-background';
 import {WmMapComponent} from '../components';
 import {stopPropagation} from 'ol/events/Event';
 import {WmFeature} from '@wm-types/feature';
 import {LineString} from 'geojson';
 import {WmSlopeChartHoverElements} from '@wm-types/slope-chart';
 import {WmMapPopoverBaseDirective} from './popover-base.directive';
+import {DATA_LAYER_CLASS_NAME} from '../readonly/constants';
 export const RECORD_TRACK_ID: string = 'wm-current_record_track';
 
 @Directive({
@@ -187,6 +189,7 @@ export class wmMapCustomTrackDrawTrackDirective extends WmMapPopoverBaseDirectiv
       try {
         featuresAvailableInClick = this.mapCmp.map.getFeaturesAtPixel(evt.pixel, {
           hitTolerance: 20,
+          layerFilter: layer => !isBackgroundLayer(layer),
         });
       } catch (error) {}
       try {
@@ -293,6 +296,7 @@ export class wmMapCustomTrackDrawTrackDirective extends WmMapPopoverBaseDirectiv
   private _initializeCustomTrackLayer(): void {
     if (!this._customTrackLayer) {
       this._customTrackLayer = new VectorLayer({
+        className: DATA_LAYER_CLASS_NAME,
         source: new VectorSource({
           format: new GeoJSON(),
         }),
@@ -304,6 +308,7 @@ export class wmMapCustomTrackDrawTrackDirective extends WmMapPopoverBaseDirectiv
       if (this.mapCmp.map != null) {
         this.mapCmp.map.addLayer(this._customTrackLayer);
         this._customPoiLayer = new VectorLayer({
+          className: DATA_LAYER_CLASS_NAME,
           zIndex: 1100,
           source: this._customPoiSource,
         });

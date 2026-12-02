@@ -15,6 +15,7 @@ import {WmMapBaseDirective} from '.';
 import {createIconFeatureFromHtml, getLineStyle} from '../../src/utils';
 import {WmMapComponent} from '../components';
 import {endIconHtml, startIconHtml} from '../readonly';
+import {DATA_LAYER_CLASS_NAME} from '../readonly/constants';
 
 @Directive({
   standalone: false,
@@ -121,6 +122,7 @@ export class WmMapCustomTracksDirective extends WmMapBaseDirective {
   private _initLayer(): void {
     if (!this._customTrackLayer) {
       this._customTrackLayer = new VectorLayer({
+        className: DATA_LAYER_CLASS_NAME,
         source: new VectorSource({
           format: new GeoJSON(),
         }),
@@ -137,6 +139,7 @@ export class WmMapCustomTracksDirective extends WmMapBaseDirective {
       this.mapCmp.map.getRenderer();
     }
     this._customPoiLayer = new VectorLayer({
+      className: DATA_LAYER_CLASS_NAME,
       zIndex: 1100,
       source: this._customPoiSource,
     });

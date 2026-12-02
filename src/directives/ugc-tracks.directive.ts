@@ -11,6 +11,7 @@ import {UGC_TRACK_ZINDEX} from '../readonly';
 import {MapBrowserEvent} from 'ol';
 import {WmFeature} from '@wm-types/feature';
 import {LineString} from 'geojson';
+import {DATA_LAYER_CLASS_NAME} from '../readonly/constants';
 
 @Directive({
   standalone: false,
@@ -108,6 +109,7 @@ export class WmMapUcgTracksDirective extends WmMapBaseDirective {
   private _initLayer(): void {
     if (!this._ugcTrackLayer) {
       this._ugcTrackLayer = new VectorLayer({
+        className: DATA_LAYER_CLASS_NAME,
         source: new VectorSource({
           format: new GeoJSON(),
         }),

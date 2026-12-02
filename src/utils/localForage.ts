@@ -3,6 +3,7 @@ import {downloadFile} from './httpRequest';
 import {WmFeature, WmFeatureCollection} from '@wm-types/feature';
 import {buildTileUrl, getTilesByGeometry} from './ol';
 import {MultiPolygon} from 'geojson';
+import {removeVectorArea} from './vector-offline';
 import {
   GET_TILES_BY_GEOMETRY_MAX_ZOOM,
   GET_TILES_BY_GEOMETRY_MIN_ZOOM,
@@ -448,6 +449,13 @@ export async function deleteBoundingBox(boundingBoxId: string): Promise<void> {
   } catch (error) {
     console.error('Failed to delete bounding box:', error);
   }
+  // L'area vettoriale ha per areaId l'uuid del bounding box (oc:9085); per un'area raster non c'è
+  // nulla da togliere. Un errore non deve bloccare la cancellazione del bounding box.
+  try {
+    await removeVectorArea(boundingBoxId);
+  } catch (error) {
+    console.error('Failed to remove vector area of bounding box:', error);
+  }
 }
 
 export async function getBoundingBox(
@@ -485,7 +493,9 @@ export async function clearMapCoreData(): Promise<void> {
     boundingBoxLocalForage.clear(),
     hitMapBoundariesLocalForage.clear(),
     iconBlobsLocalForage.clear(),
+    vectorTileLocalForage.clear(),
   ]);
+  resetVectorAreasMemo();
 }
 
 export const tileLocalForage = localforage.createInstance({
@@ -532,3 +542,34 @@ export const iconBlobsLocalForage = localforage.createInstance({
   name: 'map-core',
   storeName: 'iconBlobs',
 });
+
+/**
+ * Mappa vettoriale offline (oc:9085 R5): style, sprite e tile di tutte le sorgenti e del DEM, con le
+ * chiavi descritte in `vector-offline.ts`. Separato da `tiles`: le aree raster non si toccano.
+ */
+export const vectorTileLocalForage = localforage.createInstance({
+  name: 'map-core',
+  storeName: 'vector-tiles',
+});
+
+/**
+ * Se esiste almeno un'area vettoriale scaricata (`area/*` in `vectorTileLocalForage`). Si calcola
+ * una volta: senza aree, le richieste di tile della mappa vettoriale non passano da IndexedDB.
+ * Sta qui, accanto allo store, perché lo devono azzerare sia `vector-offline.ts` (download e
+ * rimozioni) sia `clearMapCoreData`.
+ */
+let vectorAreasKnown: Promise<boolean> | null = null;
+export function hasVectorAreas(): Promise<boolean> {
+  if (vectorAreasKnown == null) {
+    vectorAreasKnown = vectorTileLocalForage
+      .keys()
+      .then(keys => keys.some(k => k.startsWith('area/')))
+      .catch(() => false);
+  }
+  return vectorAreasKnown;
+}
+
+/** Azzera il memo di `hasVectorAreas`: va chiamato dopo ogni scrittura o cancellazione di `area/*`. */
+export function resetVectorAreasMemo(): void {
+  vectorAreasKnown = null;
+}

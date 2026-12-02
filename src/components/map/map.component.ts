@@ -28,11 +28,18 @@ import SimpleGeometry from 'ol/geom/SimpleGeometry';
 import {Interaction} from 'ol/interaction';
 import {defaults as defaultInteractions} from 'ol/interaction.js';
 import TileLayer from 'ol/layer/Tile';
+import BaseLayer from 'ol/layer/Base';
 import OlMap from 'ol/Map';
 import XYZ from 'ol/source/XYZ';
 
 import {buildTileLayers, CustomTileSource, extentFromLonLat} from '../../../src/utils/ol';
 import {
+  isBackgroundLayer,
+  refreshBackgroundAfterZoomOut,
+  USE_MAPLIBRE_BACKGROUND,
+} from '../../utils/vector-background';
+import {
+  DATA_LAYER_CLASS_NAME,
   DEF_MAP_ROTATION_DURATION,
   initExtent,
   scaleMinWidth,
@@ -42,6 +49,29 @@ import {ICONTROLSBUTTON, IMAP} from '../../types/model';
 import {ActivatedRoute} from '@angular/router';
 import {wmMapCustomTrackDrawTrackDirective} from '@map-core/directives';
 import {WmMapControls} from '../controls/controls.map';
+
+/**
+ * Densità di disegno della mappa quando fra le mappe di sfondo c'è una vettoriale (oc:9085).
+ *
+ * Lo sfondo vettoriale ha ~30 layer `hybrid` con un canvas per tile ciascuno, e il loro costo
+ * scala con i pixel. Misurato nella webapp a densità 2 (1728x854), nelle zone mai viste: p90 del
+ * frame 93-99 ms e picchi fino a 606 ms; a densità 1 p90 64 ms e picco 115 ms. Sui dispositivi
+ * touch si disegna a 1, come la preview di `wm-tiles`, anche per il tetto di memoria dei canvas
+ * di Safari su iPhone; altrove al massimo 1,5. L'opzione vale per tutta la mappa, quindi anche
+ * tracce e POI sono un po' meno nitidi sugli schermi ad alta densità. Senza vettoriali resta la
+ * densità del dispositivo, come prima.
+ */
+function backgroundPixelRatio(tiles: unknown): number | undefined {
+  const entries = Array.isArray(tiles) ? tiles : [];
+  const hasVector = entries.some((entry: {source_type?: string}) => entry?.source_type === 'vector');
+  // Con MapLibre lo sfondo non usa canvas OpenLayers per tile: la densità resta quella del dispositivo.
+  if (!hasVector || USE_MAPLIBRE_BACKGROUND || typeof window === 'undefined') {
+    return undefined;
+  }
+  const dpr = window.devicePixelRatio || 1;
+  const coarse = window.matchMedia?.('(pointer: coarse)')?.matches === true;
+  return coarse ? 1 : Math.min(dpr, 1.5);
+}
 
 @Component({
   standalone: false,
@@ -107,7 +137,7 @@ export class WmMapComponent implements OnChanges, AfterViewInit, OnDestroy {
   map$: BehaviorSubject<OlMap> = new BehaviorSubject<OlMap>(null as OlMap);
   mapDegrees: number;
   queryParams$ = this._route.queryParams.pipe(shareReplay(1));
-  tileLayers: TileLayer<XYZ>[] = [];
+  tileLayers: BaseLayer[] = [];
   private _selectedTileSig = signal<ICONTROLSBUTTON | null>(null);
 
   currentTileLabel = computed(() => {
@@ -161,7 +191,21 @@ export class WmMapComponent implements OnChanges, AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.map.dispose();
+    // `map.dispose()` non tocca i layer, e un `LayerGroup` non smonta i figli: i layer WebGL del
+    // rilievo (oc:9085) trattengono il loro contesto nella cache dei canvas di OpenLayers finché non
+    // vengono eliminati, e dopo pochi rimontaggi di `<wm-map>` il browser rifiuta nuovi contesti
+    // («Too many active WebGL contexts»). Si eliminano quindi i layer foglia dello sfondo, dopo la
+    // mappa, così nessun frame li disegna più. La mappa può mancare se `_initMap` non è mai partito.
+    // Dopo le foglie si eliminano anche le voci dello sfondo (i gruppi della vettoriale): un `apply`
+    // di `ol-mapbox-style` ancora in corso vede il gruppo eliminato e si ferma, senza riempirlo né
+    // aggiungere il rilievo a una mappa che non c'è più.
+    if (this.map != null) {
+      const backgroundLayers = this.map.getAllLayers().filter(layer => isBackgroundLayer(layer));
+      this.map.dispose();
+      backgroundLayers.forEach(layer => layer.dispose());
+    }
+    this.tileLayers.forEach(layer => layer.dispose());
+    this.tileLayers = [];
     this.map = null;
     this._view = null;
     this.isInit$.next(false);
@@ -261,6 +305,7 @@ export class WmMapComponent implements OnChanges, AfterViewInit, OnDestroy {
 
   addTileLayer(tile: string): TileLayer<CustomTileSource> {
     const tileLayer = new TileLayer({
+      className: DATA_LAYER_CLASS_NAME,
       source: new CustomTileSource({
         url: tile,
         cacheSize: 50000,
@@ -399,13 +444,19 @@ export class WmMapComponent implements OnChanges, AfterViewInit, OnDestroy {
       }).extend(extendControl),
       interactions: this.wmMapOnly ? this._disableInteractions() : this._initDefaultInteractions(),
       layers: this.tileLayers,
+      // La mappa vettoriale di wm-tiles chiede una tile per ogni sorgente (16 più il DEM): con il
+      // default di OpenLayers, 16 tile in caricamento alla volta, una vista resta in coda per
+      // secondi. Il server risponde in HTTP/2, quindi le richieste parallele costano poco (oc:9085).
+      maxTilesLoading: 64,
       moveTolerance: 3,
+      pixelRatio: backgroundPixelRatio(confTiles),
       target: this.mapContainer.nativeElement,
     });
 
     this.map.once('rendercomplete', () => {
       document.body.setAttribute('e2e-map-ready', 'true');
     });
+    this.map.on('moveend', () => refreshBackgroundAfterZoomOut(this.map));
     this.map.on('postrender', () => {
       this._updateDegrees();
     });
@@ -413,7 +464,9 @@ export class WmMapComponent implements OnChanges, AfterViewInit, OnDestroy {
       try {
         let cursor = '';
         const pixel = this.map.getEventPixel(evt.originalEvent);
-        const features = this.map.getFeaturesAtPixel(pixel);
+        const features = this.map.getFeaturesAtPixel(pixel, {
+          layerFilter: layer => !isBackgroundLayer(layer),
+        });
         if (features.length > 0) {
           const feature = features[0];
           const geometry = feature.getGeometry();
@@ -438,12 +491,16 @@ export class WmMapComponent implements OnChanges, AfterViewInit, OnDestroy {
     this.map.on('click', (evt: MapBrowserEvent<PointerEvent>) => {
       const layersAtPixel: {olUID: string; zIndex: number}[] = [];
       try {
-        this.map.forEachFeatureAtPixel(evt.pixel, (_, layer) => {
-          if (layer == null) return;
-          const olUID = layer['ol_uid'];
-          const zIndex = layer.getZIndex();
-          layersAtPixel.push({olUID, zIndex});
-        });
+        this.map.forEachFeatureAtPixel(
+          evt.pixel,
+          (_, layer) => {
+            if (layer == null) return;
+            const olUID = layer['ol_uid'];
+            const zIndex = layer.getZIndex();
+            layersAtPixel.push({olUID, zIndex});
+          },
+          {layerFilter: layer => !isBackgroundLayer(layer)},
+        );
         layersAtPixel.sort((a, b) => b.zIndex - a.zIndex);
         try {
           const topLayer = layersAtPixel[0] ?? null;
@@ -457,6 +514,7 @@ export class WmMapComponent implements OnChanges, AfterViewInit, OnDestroy {
           } else {
             const otherFeatures = this.map.getFeaturesAtPixel(evt.pixel, {
               hitTolerance: 100,
+              layerFilter: layer => !isBackgroundLayer(layer),
             });
             if (otherFeatures.length === 0) {
               this.wmMapEmptyClickEVT$.next(evt);

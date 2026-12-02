@@ -14,6 +14,7 @@ import {Coordinate} from 'ol/coordinate';
 import {containsCoordinate} from 'ol/extent';
 import {ILAYER} from '@map-core/types/layer';
 import {calculatePointsDistance, getClosestPoint} from './geometry';
+import {DATA_LAYER_CLASS_NAME} from '../readonly/constants';
 
 export interface handlingStrokeStyleWidthOptions {
   currentZoom: number;
@@ -719,6 +720,7 @@ export function styleFn(this: any, feature: RenderFeature, routing?: boolean) {
 
       if (this.animatedLayer == null) {
         this.animatedLayer = new VectorLayer({
+          className: DATA_LAYER_CLASS_NAME,
           source: new VectorSource({
             format: new GeoJSON(),
           }),

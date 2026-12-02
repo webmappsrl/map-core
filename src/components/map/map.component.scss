@@ -197,6 +197,35 @@ wm-map {
   canvas {
     position: absolute;
   }
+
+  // Rilievo della mappa vettoriale (oc:9085 R7, `utils/hillshade.ts`). OpenLayers rende ogni layer
+  // WebGL in un canvas suo, con la `className` del layer: la composizione con la mappa sotto si
+  // governa solo da qui, perché in `prerender` il contesto è WebGL e non 2D. Il modo cambia per
+  // fascia di zoom (`multiply` scurisce soltanto, `overlay` scurisce le zone scure e schiarisce
+  // quelle chiare, `normal` da z14 come il riferimento), e `hillshade.ts` sposta la classe sul canvas.
+  // `!important` non è pigrizia: nella preview di `wm-tiles` `ol.css` vinceva con un selettore più
+  // specifico, il canvas aveva la classe giusta ma il computed restava `normal`, e le opacità
+  // tarate su quella resa erano il doppio del dovuto. Le fasce dello style sono tarate con queste
+  // regole: vanno tenute uguali a `wm-tiles/src/preview/public/index.html`.
+  //
+  // La sfumatura di mezzo pixel leviga il risultato come il `raster-scaling: lanczos` del
+  // riferimento e spalma l'errore residuo del DEM senza toccare la forma del rilievo.
+  .wm-hillshade,
+  .wm-blend-overlay {
+    filter: blur(0.5px) !important;
+  }
+  .wm-blend-multiply {
+    mix-blend-mode: multiply !important;
+  }
+  .wm-blend-overlay {
+    mix-blend-mode: overlay !important;
+  }
+  .wm-blend-soft-light {
+    mix-blend-mode: soft-light !important;
+  }
+  .wm-blend-normal {
+    mix-blend-mode: normal !important;
+  }
 }
 
 @keyframes slideIn {

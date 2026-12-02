@@ -8,7 +8,7 @@ import {
 } from '@angular/core';
 import {BehaviorSubject} from 'rxjs';
 
-import TileLayer from 'ol/layer/Tile';
+import BaseLayer from 'ol/layer/Base';
 
 @Component({
   standalone: false,
@@ -24,7 +24,7 @@ import TileLayer from 'ol/layer/Tile';
   encapsulation: ViewEncapsulation.None,
 })
 export class WmMapSaveCustomTrackControls implements OnChanges {
-  @Input() tileLayers: TileLayer<any>[];
+  @Input() tileLayers: BaseLayer[];
 
   currentTileLayerIdx$: BehaviorSubject<number> = new BehaviorSubject<number>(0);
   showButton$: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);

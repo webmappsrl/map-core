@@ -32,6 +32,10 @@ export interface ICONTROLSBUTTON extends ICONTROL {
   type: 'button';
   url?: string;
   link?: string;
+  // Contratto del backend (wm-package, oc:9085 R4): ogni voce `button` di `tiles` ha `source_type`;
+  // le voci `vector` hanno anche `style_url` (JSON di stile), mentre `url` resta il template raster di ripiego.
+  source_type?: 'raster' | 'vector';
+  style_url?: string;
 }
 
 export interface ICONTROLSTITLE extends ICONTROL {

@@ -12,6 +12,7 @@ import {getLineStyle} from '../utils';
 import {Icon, Style} from 'ol/style';
 import {Feature} from 'ol';
 import {Extent} from 'ol/extent';
+import {DATA_LAYER_CLASS_NAME} from '../readonly/constants';
 @Directive({
   standalone: false,
   selector: '[wmMapGeojson]',
@@ -45,6 +46,7 @@ export class WmMapGeojsonDirective extends WmMapBaseDirective {
 
       if (this._featureCollectionLayer == null) {
         this._featureCollectionLayer = new VectorLayer({
+          className: DATA_LAYER_CLASS_NAME,
           source: new VectorSource({
             format: new GeoJSON({featureProjection: 'EPSG:3857'}),
             features,
