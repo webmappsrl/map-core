@@ -19,6 +19,8 @@ Lo Step 2 («prova minima» con `apply(group, styleUrl)` guardata in una pagina)
 - **`src/utils/ol.spec.ts` toccato** (non era nella lista dei file): il test di `buildTileLayers` chiama `getPreload`/`getClassName`/`getSource`, che `BaseLayer` non ha; con il nuovo tipo di ritorno lo spec — che gira in CI — non compilerebbe più. Aggiunto un cast a `TileLayer<XYZ>[]`, nessuna asserzione cambiata.
 - **Style scaricato da noi e passato come oggetto** ad `apply(group, style, {styleUrl})`: il fetch usa `cache: 'no-cache'` (rivalidazione col server a ogni avvio, nessuna copia nostra), controlla `response.ok` e che il JSON abbia un array `layers`; `styleUrl` serve a `ol-mapbox-style` per risolvere gli URL relativi di sorgenti e sprite.
 
+- **Superato il 2026-12-02 dal passaggio a MapLibre GL** (vedi «Decisioni», «Lo sfondo vettoriale lo disegna MapLibre GL dentro OpenLayers»): con `USE_MAPLIBRE_BACKGROUND` a `true` il gruppo dello sfondo contiene i `MapLibreLayer` e i layer del rilievo, non i layer di `ol-mapbox-style`. Ripiego raster, marca `BACKGROUND_LAYER_PROP` e fetch dello style restano quelli descritti sopra.
+
 ### Task 4: rilievo
 
 - **Posizione con `insertAt`, non con `zIndex`.** La preview (`posizionaOmbra`) assegna `zIndex` a tutti i layer perché i suoi arrivano anche dopo `apply`. Qui i layer stanno in un `LayerGroup`, e in OpenLayers un figlio con `zIndex` proprio esce dall'ordine del gruppo: la mappa ordina tutti i layer foglia per `zIndex`, e il gruppo passa il suo solo a chi non ne ha. Con `zIndex` 0, 10, 20… lo sfondo si mescolerebbe a tracce e POI. Verificato sui sorgenti di `ol-mapbox-style` 13.10.0 (`processStyle` → `finalizeLayer`) che `apply` aggiunge tutti i layer in modo sincrono prima che la sua Promise si risolva: basta quindi inserire i due layer del rilievo una volta sola, prima del primo layer con un id `contour*` (stessa regola della preview), senza spostarli mai.
@@ -75,6 +77,8 @@ Dalla review finale dell'intero branch (2026-12-01).
 - 2026-12-01: **Style di rete senza timeout quando non c'è copia in cache.** Una richiesta appesa lasciava la mappa senza sfondo per sempre. Ora c'è `STYLE_NETWORK_TIMEOUT_MS` (20 s), dopo cui scatta il ripiego raster ([R4](overview.md#r4)). Sostituisce il «senza timeout» della decisione «Style dell'area quando la rete non risponde».
 - 2026-12-01: **Gruppi dello sfondo non eliminati alla distruzione della mappa.** `ngOnDestroy` di `WmMapComponent` elimina ora anche le voci di `tileLayers`, dopo le foglie: un `apply` in corso vede il gruppo eliminato e si ferma; i layer che arrivano comunque al gruppo eliminato vengono tolti ed eliminati dal listener `add`.
 - 2026-12-01: Prefisso `[map-core]` sui tre `console.warn` di `loadLabelFonts`.
+
+- 2026-12-02: **Nell'app i layer MapLibre non si disegnavano.** Il submodule `map-core` dell'app aveva una `node_modules` propria con un'altra copia di `ol`: `setLayerMapProperty` di OpenLayers usa `instanceof Layer`, con due classi `Layer` il `MapLibreLayer` non riceveva mai `setMapInternal` e la mappa MapLibre non nasceva. Nessun errore in console. Riguarda solo chi ha installato le dipendenze dentro il submodule: in CI e nelle build il submodule non ha `node_modules`. Risolto in locale rinominando quella cartella.
 
 ## Decisioni
 
@@ -134,7 +138,38 @@ Scartato: servire la tile salvata subito anche se l'URL è diverso, per la ragio
 
 Scartato: scrivere l'elenco a blocchi durante il download, perché lascia comunque scoperte le tile dell'ultimo blocco e costa più scritture.
 
+### 2026-12-02 — Lo sfondo vettoriale lo disegna MapLibre GL dentro OpenLayers
+
+Deciso dallo sviluppatore dopo lo scrum del 2026-12-02 (Giuseppe Bonfanti: «il tuo obiettivo deve essere almeno provarci a essere identici», riferito alla preview di `wm-tiles`). Lo sfondo non è più fatto dai ~64 layer `hybrid` di `ol-mapbox-style`: `loadMapLibreBackground` (`vector-background.ts`) crea dei `MapLibreLayer` di `@geoblocks/ol-maplibre-layer` 2.0.0 con `maplibre-gl` 6.20.0, entrambi a versione esatta nei due prodotti. La mappa resta OpenLayers: tracce, POI, hit-test, controlli e download non cambiano. Misurato in sviluppo, a parità di vista: un frame costa 8–9 ms (p50/p90) contro 32–41 e 93–99 ms del percorso `ol-mapbox-style`.
+
+La scelta passa da `USE_MAPLIBRE_BACKGROUND`, una costante a `true` in `vector-background.ts`: vale per webapp e app insieme. Il percorso `ol-mapbox-style` resta nel codice, raggiungibile cambiando la costante, finché MapLibre non ha girato sui dispositivi (vedi «Follow-up»).
+
+Scartato: restare su `ol-mapbox-style`, perché a ogni zoom frazionario e nelle etichette restava lontano dalla preview e costava 4–10 volte di più per frame; lasciare la mappa fuori dalla zona di Angular (`runOutsideAngular`, `runInZone` per gli output), provato il 2026-12-02 per lo stesso problema di performance e messo da parte quando MapLibre l'ha risolto alla radice — il codice è nello stash `oc:9085 mappa fuori zone (prova di isolamento)` di map-core.
+
+### 2026-12-02 — MapLibre allo zoom di OpenLayers, con la scala ×2
+
+MapLibre e OpenLayers numerano gli zoom con tile di 512 e 256 pixel: a parità di numero MapLibre mostra un'area doppia. Per avere gli stessi livelli di tile della preview, lo stesso trucco che `wm-tiles` usa per i PNG di maplibre-native (`adattaStile`, `src/raster/stile-nativo.js`): `translateZoom: z => z + 1` (la libreria passa lo zoom di OL meno uno), contenitore di MapLibre al 200% ridotto con `transform: scale(0.5)`, `pixelRatio: devicePixelRatio / 2`. Lo style OpenLayers di `wm-tiles` si adatta nel browser con `adaptStyleForMapLibre`, copia di `adattaStile` con le soglie di zoom +1 esatte (non arrotondate: lo zoom è continuo), le grandezze in pixel ×2, lo `symbol-spacing` delle etichette lungo le linee ×2 in più, `fill-antialias: false` sulle superfici, `text-padding` negativo a 0, e senza `tileSize` sulle sorgenti vettoriali.
+
+Scartato: `tileSize: 256` nello style, perché MapLibre accetta solo 512 per le sorgenti vettoriali e scarta lo style senza errori; `calculateTileZoom`, perché MapLibre lo usa solo con la mappa inclinata; pubblicare subito su `wm-tiles` uno `/style-maplibre-ol.json` già adattato, rimandato a un lavoro successivo per non toccare oggi il server della preview (vedi «Follow-up»).
+
+### 2026-12-02 — Il rilievo fra due mappe MapLibre
+
+Il rilievo della preview (gradiente di Horn, gamma, pendenza, composizione con `mix-blend-mode`) non si ottiene con l'`hillshade` nativo di MapLibre. Lo style si divide quindi al primo layer `contour*`, la stessa regola di `posizionaOmbra`: un `MapLibreLayer` con le superfici, poi i due layer WebGL di `buildHillshade`, poi un secondo `MapLibreLayer` con curve di livello, strade e nomi. [R7](overview.md#r7) resta come approvato.
+
+Scartato: l'`hillshade` nativo di MapLibre, provato e confrontato a vista con la preview: toni e contrasto diversi a ogni zoom.
+
+### 2026-12-02 — Offline con MapLibre: protocollo `wmvector://` e glifi negli asset
+
+MapLibre carica le risorse nel worker, quindi `transformRequest` non basta per leggere dalla cache. `registerMapLibreProtocol` registra `wmvector://` con `maplibre.addProtocol`, e `routeThroughCache` riscrive nello style gli URL di tile, sprite e glifi su quel protocollo. Tile e sprite vanno allo stesso lettore cache-first del percorso precedente (`createVectorCacheReader`), quindi le aree scaricate dall'app valgono per entrambi i percorsi senza scaricare nulla di nuovo. I glifi PBF di Noto Sans Regular, Italic e Bold, intervalli 0-255, 256-511 e 8192-8447 (i testi italiani), sono negli asset di map-core (`src/assets/glyphs/`, scaricati da `https://tiles.maphub.it/glyphs/`); gli altri intervalli si chiedono al server dei glifi dello style, e se non risponde si restituisce un glifo vuoto. Dagli asset si chiedono solo font e intervalli noti, perché un file mancante tornerebbe `index.html` con stato 200. Il DEM del rilievo passa da `demTileResolver` come prima. [R8](overview.md#r8) resta: nessun CDN di font.
+
+Scartato: scaricare i glifi con l'area, perché sono gli stessi per tutte le aree e pesano meno di 1 MB in tutto.
+
 ## Follow-up
 
 - **Cast sul membro protetto di OpenLayers** (dal Task 4, da proporre come trappola in `.claude/rules/`): `hillshade.ts` raggiunge il canvas WebGL con `layer.getRenderer().helper.getCanvas()`, `helper` protetto in `ol/renderer/webgl/Layer`. Se un aggiornamento di `ol` lo rinomina o sposta, `alignBlend` non trova il canvas e non lancia: la classe di composizione resta quella della prima fascia (`multiply`) anche da z14, dove dovrebbe essere `normal`, e la mappa risulta più scura senza errori. Chi aggiorna `ol` deve verificare in DevTools che a z14 il canvas `wm-hillshade` abbia `wm-blend-normal`.
-
+- **Togliere il percorso `ol-mapbox-style`** quando MapLibre ha girato sui dispositivi: con `USE_MAPLIBRE_BACKGROUND` a `true` sono codice morto l'import statico di `apply` (la libreria resta nel bundle), `loadLabelFonts`, `alignTileLevels`, `addHillshade`, `backgroundPixelRatio` e il listener `moveend` → `refreshBackgroundAfterZoomOut` di `WmMapComponent`, più `@fontsource/noto-sans` nei due prodotti. Nello stesso lavoro: dichiarare `maplibre-gl` e `@geoblocks/ol-maplibre-layer` nel `package.json` di map-core, raccogliere in una costante il fattore 2 sparso fra `translateZoom`, pixel ratio, contenitore e adattamento dello style, togliere la guardia `maplibre.getProtocol?.()`, che in `maplibre-gl` 6.20 non esiste.
+- **`/style-maplibre-ol.json` su `wm-tiles`**: pubblicare lo style già adattato (la modifica a `stile-nativo.js` e `server.js` è pronta in locale, non committata), poi far puntare la mappa vettoriale a quello e togliere `adaptStyleForMapLibre`.
+- **Override di `loadMapLibreMap`** di `@geoblocks/ol-maplibre-layer` 2.0.0, un metodo privato: va ricontrollato a ogni aggiornamento della libreria.
+- **Prova sul dispositivo in modalità aereo** di un'area scaricata, con MapLibre.
+- **Una vettoriale che non è la prima mappa dell'App** crea comunque le sue due mappe MapLibre all'avvio, anche nascosta: due contesti WebGL in più, da tenere d'occhio su iOS.
+- **Differenze residue dalla preview** ([R3](overview.md#r3)): la collisione delle etichette di MapLibre non è quella di OpenLayers, e fra N − 0,585 e N la preview mostra già i dati di N, MapLibre quelli di N − 1. Il miglioramento del rilievo va in un ticket a parte (scrum del 2026-12-02).

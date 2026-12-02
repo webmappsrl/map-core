@@ -1,5 +1,5 @@
 > Ticket: oc:9085
-> Stato: approvata il 2026-12-01
+> Stato: chiusa il 2026-12-02 · approvata il 2026-12-01
 
 # Mappa di sfondo vettoriale (wm-tiles) selezionabile nelle app — map-core
 
@@ -51,28 +51,25 @@ server», «puoi anche riutilizzare il codice che è lì», «primo rilascio lo 
 ## Requisiti
 
 - <a id="r1"></a>**R1** — Una mappa con `source_type: 'vector'` nel `config.json` si disegna dallo style JSON di `style_url`, usato così com'è, query string compresa. Le mappe raster si comportano come prima.
+  - Verifica: a mano — Claude con il dev, 2026-12-02: webapp locale sull'App 1 di MapHub locale, mappa «Vector tile» (`source_type: 'vector'`, `style_url` di `wm-tiles`) disegnata da MapLibre, attribuzione «Vector tile»; la raster «Webmapp» della stessa App si vede come prima
 - <a id="r2"></a>**R2** — Dal bottone delle mappe si passa fra la vettoriale e ognuna delle raster, nei due sensi, e ne resta visibile una sola. Se la vettoriale è la prima mappa dell'App, è quella che si vede all'avvio.
+  - Verifica: a mano — Claude con il dev, 2026-12-02: webapp locale, App 1 di MapHub con «Vector tile» prima mappa: all'avvio si vede la vettoriale; dal bottone delle mappe vettoriale → Webmapp → vettoriale, ogni volta una sola mappa visibile (attribuzione «© Webmapp» e poi «Vector tile»)
 - <a id="r3"></a>**R3** — Alla stessa posizione e allo stesso zoom, la mappa vettoriale nella webapp è uguale alla preview di `wm-tiles` (`https://tiles.maphub.it/preview/`) almeno a z8, z12 e z15, rilievo e nomi compresi.
+  - Verifica: a mano — Claude con il dev, 2026-12-02: confronto a vista della webapp con `https://tiles.maphub.it/preview/` alla stessa posizione, durante lo sviluppo: stessi livelli di tile, stessa scala dello style, stesso rilievo. Restano due differenze, scritte in [notes.md](notes.md#follow-up): la collisione delle etichette e, fra N − 0,585 e N, i dati di N − 1 invece che di N
 - <a id="r4"></a>**R4** — [UX] Se lo style non si carica (rete assente, server non raggiungibile), la mappa non resta vuota: si mostra la raster di ripiego che il `config.json` porta nell'`url` della stessa mappa, e il fallimento finisce in console.
+  - Verifica: [vector-background.ts](../../../src/utils/vector-background.ts) › `loadMapLibreBackground`: un fallimento di `resolveVectorStyle` (rete, risposta non riuscita, JSON senza `layers`, timeout `STYLE_NETWORK_TIMEOUT_MS`) o dell'import di MapLibre finisce in `.catch(fallback)`, che mostra la raster dell'`url` e scrive in console. Non provato a vista con MapLibre
 - <a id="r5"></a>**R5** — Il download offline di un'area salva anche la mappa vettoriale — style, sprite, tile di tutte le sorgenti e del DEM — e offline la mappa vettoriale scaricata si disegna da quei dati. La vettoriale scaricata vive in uno spazio suo, con chiavi che comprendono la sorgente e lo style salvato con l'area: le aree raster già scaricate restano intatte e non vanno migrate. Per un'area scaricata la vettoriale legge prima dalla cache e va in rete solo per ciò che manca, senza dipendere da `navigator.onLine`. Un download fallito in parte non risulta completato.
+  - Verifica: a mano — Claude con il dev, 2026-12-02: app locale (porta 8100) con un'area scaricata; dopo il ricaricamento le richieste di tile partono solo per le tile fuori dall'area, e con le richieste a `tiles.maphub.it` bloccate la mappa a z14,6 si disegna intera dalla cache. Non provato su un dispositivo (vedi [notes.md](notes.md#follow-up))
 - <a id="r6"></a>**R6** — Lo sfondo vettoriale non partecipa mai ai click e al passaggio del mouse: tracce e POI restano cliccabili come con una raster, e funzionano come prima anche il click a vuoto, il disegno dei percorsi e il cursore.
+  - Verifica: a mano — Claude con il dev, 2026-12-02: webapp locale con la vettoriale, click su una traccia → si apre il suo dettaglio (`track=38`); gli hit-test escludono i layer con `BACKGROUND_LAYER_PROP`, che i `MapLibreLayer` ricevono dal listener `add` del gruppo
 - <a id="r7"></a>**R7** — La mappa vettoriale ha il rilievo, disegnato come nella preview di `wm-tiles` dai parametri di `metadata['wm:hillshade']`, sopra le superfici e sotto le curve di livello.
+  - Verifica: a mano — Claude con il dev, 2026-12-02: webapp locale, nel DOM il canvas `wm-hillshade` sta fra i due canvas di MapLibre (superfici sotto, curve di livello e nomi sopra); [vector-background.ts](../../../src/utils/vector-background.ts) › `addMapLibreHillshade`
 - <a id="r8"></a>**R8** — I font dei nomi della mappa vettoriale sono distribuiti con l'applicazione: la mappa non chiama mai jsdelivr né altri CDN di font, e i nomi si vedono anche offline.
+  - Verifica: a mano — Claude con il dev, 2026-12-02: webapp locale con la vettoriale, nessuna richiesta a `jsdelivr` né a Fontsource; i glifi vengono da `src/assets/glyphs/` (le richieste a `fonts.googleapis.com` sono i font del tema dell'istanza, non della mappa)
 
 ## Rischi
 
-- **Versione di `ol-mapbox-style`.** Nessuna versione è verificata con `ol` 10.11.0. Mitigazione: la
-  versione si sceglie e si verifica per prima, con il confronto di [R3](#r3), e si fissa esatta,
-  senza `^`, uguale in `wm-webapp` e `webmapp-app`.
-- **Style in cache.** Lo style contiene la versione dei dati negli URL delle tile: una copia vecchia
-  fa chiedere tile che il server non serve più, e la mappa esce bianca senza errori. Online come
-  trattarlo si decide nel piano, dopo una ricerca dedicata; offline lo risolve [R5](#r5), che salva
-  lo style con l'area.
-- **Offline più grande di come sembra.** Più sorgenti, sprite, DEM, e `ol-mapbox-style` che deve
-  leggere dalla cache invece che dalla rete. Per questo [R5](#r5) è l'ultimo blocco del lavoro: se si
-  rivela troppo grande, il resto resta rilasciabile.
-- **Rilievo in WebGL.** [R7](#r7) porta in `map-core` codice WebGL scritto per `ol` 7 e una regola CSS
-  di composizione; senza WebGL la mappa resta completa ma piatta.
+Superati tutti e quattro. La versione di `ol-mapbox-style` è fissata (13.10.0, poi sostituita da MapLibre GL 6.20.0, anch'essa esatta); lo style in cache e l'offline sono risolti dalle decisioni del 2026-12-01 in [notes.md](notes.md#decisioni); senza WebGL MapLibre non si crea e scatta il ripiego raster. Ciò che resta aperto sta in «Follow-up» di [notes.md](notes.md#follow-up).
 
 ## Out of scope
 
@@ -81,12 +78,13 @@ server», «puoi anche riutilizzare il codice che è lì», «primo rilascio lo 
 
 ## Moduli toccati
 
-Previsti:
-
-- `map-core`: `src/utils/ol.ts` (`buildTileLayers`), `src/types/model.ts` (`ICONTROLSBUTTON`),
-  `src/utils/localForage.ts` (download offline), un file nuovo per il rilievo,
-  `src/components/map/map.component.ts`, `src/directives/layer.directive.ts`,
-  `src/directives/custom-tracks.draw.directive.ts` e gli altri hit-test della mappa,
-  i componenti del bottone delle mappe, `package.json` (`ol-mapbox-style`)
-- `wm-core`: `projects/wm-core/src/types/config.ts` (`ICONTROLSBUTTON` duplicato), se il tipo deve
-  attraversare lo store della configurazione
+- `map-core`: `package.json`, `src/assets/glyphs/` (glifi Noto Sans), `src/components/buttons/btn-tiles/btn-tiles.ts`,
+  `src/components/controls/controls.map.ts`, `src/components/map/map.component.scss`,
+  `src/components/map/map.component.ts`, `src/components/save-custom-track/save-custom-track.map.ts`,
+  le direttive `custom-tracks`, `custom-tracks.draw`, `feature-collection`, `geojson`, `hit-map`, `layer`,
+  `pois`, `position`, `tiles-download`, `track`, `track.highlight`, `track.record`, `ugc-pois`,
+  `ugc-tracks`, `src/readonly/constants.ts`, `src/types/model.ts`, `src/utils/hillshade.ts`,
+  `src/utils/index.ts`, `src/utils/localForage.ts`, `src/utils/ol.spec.ts`, `src/utils/ol.ts`,
+  `src/utils/styles.ts`, `src/utils/vector-background.ts`, `src/utils/vector-offline.ts`
+- `wm-core`: `projects/wm-core/src/types/config.ts` (`ICONTROLSBUTTON` duplicato) e la pulizia dell'area
+  vettoriale offline, nel suo branch del ticket
