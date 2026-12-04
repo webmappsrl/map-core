@@ -220,7 +220,18 @@ function loadMapLibreBackground(
           // scala, quindi il contenitore è grande il doppio e ridotto a metà in CSS, e il pixel
           // ratio è dimezzato. I pixel del canvas restano quelli dello schermo.
           translateZoom: (zoom: number) => zoom + 1,
-          mapLibreOptions: {style: {...style, layers}, pixelRatio: devicePixelRatio / 2},
+          mapLibreOptions: {
+            style: {...style, layers},
+            pixelRatio: devicePixelRatio / 2,
+            // Cache delle tile fuori schermo dimensionata su 2 livelli di zoom invece dei 5 di
+            // default (oc:9104). Le tile in cache tengono i loro buffer in GPU, e quelle degli
+            // zoom bassi di wm-tiles pesano 1-2 MB ciascuna: con il default, su iPhone la pagina
+            // superava ~1,4 GB e Safari o la WebView la ricaricavano. Misurato nel simulatore,
+            // picco agli zoom bassi: ~1360 MB col default, 1070 MB con 2 livelli, 825 MB con 1.
+            // 2 è il compromesso con la fluidità: tornando sul livello appena lasciato le tile
+            // sono ancora pronte; oltre si rielaborano.
+            maxTileCacheZoomLevels: 2,
+          },
         });
         // Il layer crea la mappa MapLibre (e il suo contenitore) in `loadMapLibreMap`, chiamato
         // quando entra nella mappa e quando cambia il target: lì si ingrandisce il contenitore.
