@@ -769,7 +769,14 @@ export function styleFn(this: any, feature: RenderFeature, routing?: boolean) {
     strokeStyle = getCachedStrokeStyle(color);
   }
 
-  if (this.filters != null && this.filters.filterTracks.length > 0) {
+  // Filtro per id (oc:9196): l'elenco viene dalle hit di Elastic, che contengono già search,
+  // filtri e layer. Con un elenco, l'appartenenza decide da sola e i filtri client
+  // (filterTracks, sottostringa) non girano. `null` = nessun elenco, vale il filtro client.
+  if (this.trackIds != null) {
+    if (!this.trackIds.has(Number(properties.id))) {
+      strokeStyle = cacheStyle['noColor'];
+    }
+  } else if (this.filters != null && this.filters.filterTracks.length > 0) {
     this.filters.filterTracks.forEach(filter => {
       if (filter.type === 'slider') {
         const identifierValue = properties[filter.identifier];
@@ -826,6 +833,13 @@ export function styleFn(this: any, feature: RenderFeature, routing?: boolean) {
     currentZoom,
   };
   handlingStrokeStyleWidth(opt);
+
+  // Una traccia nascosta non produce stili (oc:9196): una feature senza stili OpenLayers non la
+  // disegna e non la coglie nell'hit detection (click e hover), quindi le tracce nascoste non si
+  // aprono più al click. Hover, icone, ref e frecce non vengono nemmeno costruiti.
+  if (strokeStyle?.getColor() === 'rgba(0,0,0,0)') {
+    return [];
+  }
 
   let styles: Style[] = [];
 
