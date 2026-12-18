@@ -1,5 +1,5 @@
 > Ticket: oc:9196
-> Stato: approvata il 2026-12-18
+> Stato: chiusa il 2026-12-18 · approvata il 2026-12-18
 
 # Visualizzazione su mappa dei sentieri della ricerca: filtro per id sul layer delle tracce
 
@@ -33,21 +33,21 @@ lista.
 ## Requisiti
 
 - <a id="r1"></a>**R1** — Con un elenco di id decide solo quello: il layer delle tracce mostra solo le tracce con quegli id, anche nei tile già disegnati, e con un elenco vuoto nessuna. Il filtro client su `filterTracks` e la sottostringa su `inputTyped` non si applicano.
+  - Verifica: [styles.spec.ts](../../../src/utils/styles.spec.ts) › `styleFn: with trackIds hides a track whose id is not in the set (oc:9196)`, `styleFn: with an empty trackIds set hides every track (oc:9196)`, `styleFn: with trackIds ignores inputTyped (oc:9196)`, `styleFn: with trackIds ignores the client filterTracks (oc:9196)`
 - <a id="r2"></a>**R2** — Senza elenco (`null`) il layer delle tracce si comporta come prima del lavoro, filtro client su `filterTracks` e sottostringa su `inputTyped` compresi.
+  - Verifica: [styles.spec.ts](../../../src/utils/styles.spec.ts) › `styleFn: without trackIds the substring on inputTyped still hides a track (oc:9196)`
 - <a id="r3"></a>**R3** — Il filtro per id si combina con quelli che ci sono già, `currentLayer` e `routeFilteredLayerIds`, senza cambiarli. Il filtro dei POI per `inputTyped` resta com'è.
+  - Verifica: [styles.spec.ts](../../../src/utils/styles.spec.ts) › `styleFn: trackIds does not override routeFilteredLayerIds (oc:9196)`
 - <a id="r4"></a>**R4** — Una traccia nascosta da qualunque filtro non si disegna: non si vede e non prende né click né hover.
+  - Verifica: [styles.spec.ts](../../../src/utils/styles.spec.ts) › `styleFn: a hidden track returns no styles, so it is neither drawn nor hit-detected (oc:9196)`; a mano — dev, 2026-12-18: con `nuoro` attivo un click vicino a una traccia nascosta non apre nulla
 
 ## Rischi
 
-- **Un consumer che non passa gli id resta col comportamento di oggi** ([R2](#r2)): così un bump di
-  `map-core` senza il `wm-core` nuovo non peggiora la mappa. Gli unici consumer sono `wm-geobox-map`
-  (webapp e app) e la demo di questo repo.
-- **[R4](#r4) cambia anche gli altri filtri**: oggi le tracce nascoste da layer aperto, filtri
-  taxonomy o slider sono cliccabili (confermato a mano dal dev con la ricerca), domani no. Va provato
-  a mano con ciascun filtro.
-- **Prestazioni**: `styleFn` gira per ogni feature a ogni ridisegno, con fino a ~800 id su forestas.
-  La ricerca dell'id deve costare poco, per esempio con un `Set` costruito una volta sola quando
-  arriva l'elenco.
+- **[R4](#r4) cambia anche gli altri filtri**: le tracce nascoste da layer aperto, filtri taxonomy o
+  slider non sono più cliccabili. Provato a mano solo con la ricerca; resta da osservare con gli
+  altri filtri, annotato fra i punti non provati in `notes.md` di `wm-core`.
+- Superati: il consumer che non passa gli id resta col comportamento di prima ([R2](#r2), coperto da
+  test); le prestazioni di `styleFn`, risolte con un `Set` costruito solo quando l'elenco cambia.
 
 ## Out of scope
 
@@ -56,5 +56,5 @@ lista.
 
 ## Moduli toccati
 
-Previsti, in `map-core`: `src/utils/styles.ts`, `src/utils/styles.spec.ts`,
+In `map-core`: `src/utils/styles.ts`, `src/utils/styles.spec.ts`,
 `src/directives/layer.directive.ts`.

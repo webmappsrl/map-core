@@ -1,5 +1,5 @@
 > Ticket: oc:9196
-> Stato: approvato il 2026-12-18
+> Stato: seguito senza divergenze · approvato il 2026-12-18
 
 # Filtro per id sul layer delle tracce — piano di implementazione (map-core)
 
