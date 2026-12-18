@@ -175,6 +175,16 @@ export class WmMapLayerDirective extends WmMapBaseDirective implements OnChanges
    */
   @Input('wmMapTranslationCallback') translationCallback: (value: any) => string = value => value;
   @Input() wmMapInputTyped: string;
+  /**
+   * Elenco degli id delle tracce da mostrare (oc:9196), di solito le hit di Elastic.
+   * `null` vuol dire «nessun filtro per id»: `styleFn` si comporta come prima. Con un elenco,
+   * l'appartenenza decide da sola e le tracce fuori elenco non vengono disegnate.
+   * Nessuna chiamata di ridisegno: al cambio dell'input `ngOnChanges` chiama già `_updateMap()`.
+   */
+  @Input() set wmMapLayerTrackIds(ids: (number | string)[] | null) {
+    this._trackIds = ids == null ? null : new Set(ids.map(Number).filter(Number.isFinite));
+  }
+  private _trackIds: Set<number> | null = null;
   @Input() set wmMapLayerEnableFeaturesInViewport(enable: boolean) {
     this.mapCmp.isInit$
       .pipe(
@@ -366,6 +376,10 @@ export class WmMapLayerDirective extends WmMapBaseDirective implements OnChanges
         tileLayer: null as VectorTileLayer, // Verrà aggiornato dopo
         get inputTyped() {
           return directiveRef.wmMapInputTyped;
+        },
+        // Letto da styleFn: con un Set decide la visibilità per id (oc:9196).
+        get trackIds() {
+          return directiveRef._trackIds;
         },
         get currentTrack() {
           return convertFeatureToEpsg3857(directiveRef.track);

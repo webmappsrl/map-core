@@ -318,7 +318,7 @@ describe('styles', () => {
 
     const styles = styleFn.call(mockContext, feature as FeatureLike);
 
-    expect(styles[0].getStroke().getColor()).toEqual('rgba(0,0,0,0)');
+    expect(styles).toEqual([]);
   });
 
   it('styleFn: should keep a track visible when its layers intersect routeFilteredLayerIds (oc:8414 map filter)', () => {
@@ -406,6 +406,103 @@ describe('styles', () => {
     const styles = styleFn.call(mockContext, feature as FeatureLike);
 
     expect(styles[0].getStroke().getColor()).not.toEqual('rgba(0,0,0,0)');
+  });
+
+  describe('styleFn: filtro per id (oc:9196)', () => {
+    const HIDDEN = 'rgba(0,0,0,0)';
+    const styleTrack = (contextOverrides: any, properties: any) => {
+      const mockContext = {
+        currentLayer: null,
+        filters: {filterTracks: [], routeFilteredLayerIds: null},
+        conf: {minZoom: 1, maxZoom: 20, maxStrokeWidth: 5},
+        map: {getView: () => ({getZoom: () => 10})},
+        ...contextOverrides,
+      };
+      const feature = new Feature(
+        new LineString([
+          [0, 0],
+          [1, 1],
+          [2, 0],
+        ]),
+      );
+      feature.setProperties(properties);
+      return styleFn.call(mockContext, feature as FeatureLike);
+    };
+
+    it('styleFn: with trackIds keeps visible a track whose id is in the set (oc:9196)', () => {
+      const styles = styleTrack({trackIds: new Set([1])}, {id: 1, layers: '[1]'});
+      expect(styles[0].getStroke().getColor()).not.toEqual(HIDDEN);
+    });
+
+    it('styleFn: with trackIds hides a track whose id is not in the set (oc:9196)', () => {
+      const styles = styleTrack({trackIds: new Set([1])}, {id: 2, layers: '[1]'});
+      expect(styles).toEqual([]);
+    });
+
+    it('styleFn: with an empty trackIds set hides every track (oc:9196)', () => {
+      const styles = styleTrack({trackIds: new Set()}, {id: 1, layers: '[1]'});
+      expect(styles).toEqual([]);
+    });
+
+    it('styleFn: with trackIds matches a string id from the tile (oc:9196)', () => {
+      const styles = styleTrack({trackIds: new Set([169])}, {id: '169', layers: '[1]'});
+      expect(styles[0].getStroke().getColor()).not.toEqual(HIDDEN);
+    });
+
+    it('styleFn: with trackIds ignores inputTyped (oc:9196)', () => {
+      const styles = styleTrack(
+        {trackIds: new Set([1]), inputTyped: 'nuoro'},
+        {id: 1, layers: '[1]', name: {it: 'Su Tassu'}},
+      );
+      expect(styles[0].getStroke().getColor()).not.toEqual(HIDDEN);
+    });
+
+    it('styleFn: with trackIds ignores the client filterTracks (oc:9196)', () => {
+      const styles = styleTrack(
+        {
+          trackIds: new Set([1]),
+          filters: {
+            filterTracks: [{taxonomy: 'taxonomyActivities', identifier: 'hiking'}],
+            routeFilteredLayerIds: null,
+          },
+        },
+        {id: 1, layers: '[1]', taxonomyActivities: ['cycling']},
+      );
+      expect(styles[0].getStroke().getColor()).not.toEqual(HIDDEN);
+    });
+
+    it('styleFn: without trackIds the substring on inputTyped still hides a track (oc:9196)', () => {
+      const styles = styleTrack(
+        {trackIds: null, inputTyped: 'nuoro'},
+        {id: 1, layers: '[1]', name: {it: 'Su Tassu'}},
+      );
+      expect(styles).toEqual([]);
+    });
+
+    it('styleFn: trackIds does not override routeFilteredLayerIds (oc:9196)', () => {
+      const styles = styleTrack(
+        {
+          trackIds: new Set([1]),
+          filters: {filterTracks: [], routeFilteredLayerIds: [99]},
+        },
+        {id: 1, layers: '[1]'},
+      );
+      expect(styles).toEqual([]);
+    });
+  });
+
+  it('styleFn: a hidden track returns no styles, so it is neither drawn nor hit-detected (oc:9196)', () => {
+    const mockContext = {
+      currentLayer: {id: 5},
+      filters: {filterTracks: [], routeFilteredLayerIds: null},
+      conf: {minZoom: 1, maxZoom: 20, maxStrokeWidth: 5},
+      map: {getView: () => ({getZoom: () => 10})},
+    };
+    const feature = new Feature(new LineString([[0, 0], [1, 1], [2, 0]]));
+    feature.setProperties({id: 1, layers: '[1]'});
+    // Con currentLayer valorizzato la traccia di un altro layer è nascosta dal ramo currentLayer.
+    const styles = styleFn.call(mockContext, feature as FeatureLike);
+    expect(styles).toEqual([]);
   });
 
   it('buildRefStyle: should return a Style array with Text for a LineString with ref property', () => {
